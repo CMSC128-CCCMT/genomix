@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="Genomix.Api/Genomix.Api.csproj" />
+  <Project Path="Genomix.Core/Genomix.Core.csproj" />
+  <Project Path="Genomix.Tests/Genomix.Tests.csproj" />
+</Solution>

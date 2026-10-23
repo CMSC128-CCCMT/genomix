@@ -1,0 +1,6 @@
+@Genomix.Api_HostAddress = http://localhost:5222
+
+GET {{Genomix.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
