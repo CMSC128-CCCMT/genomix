@@ -1,0 +1,39 @@
+namespace Genomix.Core.Entities;
+
+
+public class FileRecord
+{
+	// primary and foreign keys
+	public Guid FileID { get; set; }
+	public Guid ProducerID { get; set; }
+
+	// properties
+	public string OriginalFileName { get; set; }
+	public string ServerPath { get; set; }
+	public DateTime CreatedAt { get; set; }
+	public string Format { get; set; }
+	public int Size { get; set; }
+	public int Checksum { get; set; }
+
+
+	public FileRecord(	
+		Guid fileID,
+		Guid producerID,
+		string originalFileName,
+		string serverPath,
+		DateTime createdAt,
+		string format,
+		int size,
+		int checksum
+	)
+	{
+		FileID = fileID;
+		ProducerID = producerID;
+		OriginalFileName = originalFileName;
+		ServerPath = serverPath;
+		CreatedAt = createdAt;
+		Format = format;
+		Size = size;
+		Checksum = checksum;
+	}
+}
