@@ -1,3 +1,5 @@
+namespace Genomix.Core.Entities;
+
 public class JobOutput
 {
 	// primary and foreign keys

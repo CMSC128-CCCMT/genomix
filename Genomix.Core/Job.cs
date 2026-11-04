@@ -1,4 +1,4 @@
-namespace Genomix.Core;
+namespace Genomix.Core.Entities;
 
 public enum JobStatus
 {

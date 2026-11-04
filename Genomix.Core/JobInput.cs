@@ -1,3 +1,5 @@
+namespace Genomix.Core.Entities;
+
 public class JobInput
 {
 	// primary and foreign keys
