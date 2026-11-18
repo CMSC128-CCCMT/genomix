@@ -1,5 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import './App.css'
+import { Navigate, Route, Routes, useNavigate, useSearchParams } from 'react-router-dom'
 
 type Workflow = {
   id: number
@@ -36,7 +37,8 @@ function WorkflowPreview() {
   )
 }
 
-function App() {
+function WorkflowDashboard() {
+  const navigate = useNavigate()
   const [workflows, setWorkflows] = useState(initialWorkflows)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
@@ -133,7 +135,8 @@ function App() {
                   <button
                     className="edit-button"
                     type="button"
-                    onClick={() => setNotice(`Editing “${workflow.name}” is coming soon.`)}
+                    onClick={() => navigate(`/editor/${workflow.id}?name=${encodeURIComponent(workflow.name)}`)
+                  }
                   >
                     <span aria-hidden="true">✎</span> Edit
                   </button>
@@ -148,5 +151,32 @@ function App() {
     </main>
   )
 }
+
+function EditorPage() {
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const workflowName = searchParams.get('name') ?? 'Unnamed Workflow'
+
+  return (
+    <main>
+      <button type="button" onClick={() => navigate('/')}>
+        ← Back to workflows
+      </button>
+      <h1>{workflowName}</h1>
+      <p>Workflow editor — we’ll build the canvas and tools here next.</p>
+    </main>
+  )
+}
+
+function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<WorkflowDashboard />} />
+      <Route path="/editor/:workflowId" element={<EditorPage />} />
+      <Route path="*" element={<Navigate to="/" replace />}/>
+    </Routes>
+  )
+}
+
 
 export default App
