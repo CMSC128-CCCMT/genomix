@@ -1,3 +1,5 @@
+
+
 .dashboard {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
@@ -317,4 +319,127 @@
     width: 100%;
     max-width: 460px;
   }
+}
+
+.editor-layout {
+  display: grid;
+  grid-template-columns: 215px minmax(0, 1fr) 220px;
+  min-height: 100vh;
+  background: #fff;
+}
+
+.editor-files {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  border-right: 1px solid #222;
+}
+
+.editor-files h2,
+.editor-tools h2 {
+  margin: 0;
+  padding: 10px;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.editor-files p {
+  margin: 10px;
+  padding: 24px 8px;
+  border: 1px solid #999;
+  text-align: center;
+}
+
+.editor-workspace {
+  display: grid;
+  grid-template-rows: 40px minmax(0, 1fr);
+  min-width: 0;
+}
+
+.editor-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+  border-bottom: 1px solid #999;
+
+}
+
+.editor-header button {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.editor-header h1 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.workflow-canvas {
+  min-height: 500px;
+  background: #ffe0e0;
+}
+
+.editor-tools {
+  border-left: 1px solid #222;
+}
+
+@media (max-width: 760px) {
+  .editor-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .editor-files {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto;
+  }
+
+  .editor-workspace {
+    grid-row: 1;
+  }
+
+  .editor-tools {
+    border-top: 1px solid #222;
+    border-left: 0;
+  }
+}
+
+.editor-workspace {
+  height: 100vh;
+}
+
+.workflow-canvas {
+  height: calc(100vh - 40px);
+  min-height: 0;
+}
+
+.editor-tools {
+  padding: 8px;
+}
+
+.editor-tools h2 {
+  font-size: 24px;
+}
+
+.tool-hint {
+  margin: 8px 2px 12px;
+  color: #666;
+  font-size: 12px;
+}
+
+.tool-item {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 10px;
+  border: 1px solid #d5aaaa;
+  border-radius: 6px;
+  background: #ffe1e1;
+  text-align: left;
+  cursor: grab;
+}
+
+.tool-item:active {
+  cursor: grabbing;
 }

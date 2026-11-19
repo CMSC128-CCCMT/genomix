@@ -1,6 +1,22 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import './App.css'
 import { Navigate, Route, Routes, useNavigate, useSearchParams } from 'react-router-dom'
+import type { DragEvent } from 'react'
+import {
+  addEdge,
+  Background,
+  BackgroundVariant,
+  Controls,
+  ReactFlow,
+  useEdgesState,
+  useNodesState,
+  type Connection,
+  type Edge,
+  type Node,
+  type ReactFlowInstance,
+} from '@xyflow/react'
+import '@xyflow/react/dist/style.css'
+
 
 type Workflow = {
   id: number
@@ -152,18 +168,177 @@ function WorkflowDashboard() {
   )
 }
 
+function WorkflowCanvas() {
+  const initialNodes: Node[] = [
+    {
+      id: 'input',
+      type: 'input',
+      position: { x: 70, y: 100 },
+      data: { label: 'Input' },
+    },
+    {
+      id: 'fastqc',
+      position: { x: 300, y: 100 },
+      data: { label: 'FastQC' },
+    },
+  ]
+
+  const initialEdges: Edge[] = [
+    { id: 'input-fastqc', source: 'input', target: 'fastqc' },
+  ]
+
+  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes)
+  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges)
+  const [flowInstance, setFlowInstance] =
+    useState<ReactFlowInstance | null>(null)
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault()
+
+    const toolName = event.dataTransfer.getData('application/reactflow')
+    if (!toolName || !flowInstance) return
+
+    const position = flowInstance.screenToFlowPosition({
+      x: event.clientX,
+      y: event.clientY,
+    })
+
+    setNodes((currentNodes) => [
+      ...currentNodes,
+      {
+        id: `${toolName}-${Date.now()}`,
+        position,
+        data: { label: toolName },
+      },
+    ])
+  }
+
+  return (
+    <div
+      className="workflow-canvas"
+      onDrop={handleDrop}
+      onDragOver={(event) => {
+        event.preventDefault()
+        event.dataTransfer.dropEffect = 'move'
+      }}
+    >
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        onNodesChange={onNodesChange}
+        onEdgesChange={onEdgesChange}
+        onConnect={(connection: Connection) =>
+          setEdges((currentEdges) => addEdge(connection, currentEdges))
+        }
+        onInit={setFlowInstance}
+        fitView
+      >
+        
+        <Controls />
+      </ReactFlow>
+    </div>
+  )
+}
+
+
+
 function EditorPage() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const workflowName = searchParams.get('name') ?? 'Unnamed Workflow'
+  const [toolSearch, setToolSearch] = useState('')
+  const [runDirectory, setRunDirectory] = useState('run-10292026-311')
+  const [runMessage, setRunMessage] = useState('')
+
+  const toolGroups = [
+    { name: 'Input', tools: ['Input'] },
+    { name: 'Quality Control', tools: ['FastQC', 'MultiQC'] },
+    { name: 'Read Processing', tools: [] },
+    { name: 'Annotation', tools: [] },
+    { name: 'Assembly', tools: [] },
+  ]
+
+  const visibleGroups = toolGroups
+    .map((group) => ({
+      ...group,
+      tools: group.tools.filter((tool) =>
+        `${tool} ${group.name}`.toLowerCase().includes(toolSearch.trim().toLowerCase()),
+      ),
+    }))
+    .filter((group) => group.tools.length > 0 || !toolSearch.trim())
 
   return (
-    <main>
-      <button type="button" onClick={() => navigate('/')}>
-        ← Back to workflows
-      </button>
-      <h1>{workflowName}</h1>
-      <p>Workflow editor — we’ll build the canvas and tools here next.</p>
+    <main className="editor-layout">
+      <aside className="editor-files">
+        <section>
+          <h2>Input</h2>
+          <p>No files in queue</p>
+        </section>
+        <section>
+          <h2>Output</h2>
+          <p>Upload test files here</p>
+        </section>
+      </aside>
+
+      <section className="editor-workspace">
+        <header className="editor-header">
+          <button type="button" onClick={() => navigate('/')}>
+            ← Back to workflows
+          </button>
+          <h1>{workflowName}</h1>
+        </header>
+        <WorkflowCanvas />
+      </section>
+
+      <aside className="editor-tools">
+        <h2>Tools</h2>
+
+        <input
+          className="tool-search"
+          aria-label="Search tools"
+          placeholder="Search tools..."
+          value={toolSearch}
+          onChange={(event) => setToolSearch(event.target.value)}
+        />
+
+        <div className="tool-groups">
+          {visibleGroups.map((group) => (
+            <details className="tool-group" key={group.name} open>
+              <summary>{group.name}</summary>
+              {group.tools.map((tool) => (
+                <button
+                  className="tool-item"
+                  key={tool}
+                  type="button"
+                  draggable
+                  onDragStart={(event) => {
+                    event.dataTransfer.setData('application/reactflow', tool)
+                    event.dataTransfer.effectAllowed = 'move'
+                  }}
+                >
+                  {tool}
+                </button>
+              ))}
+            </details>
+          ))}
+        </div>
+
+        <section className="run-panel">
+          <label htmlFor="run-directory">Run Directory Name</label>
+          <input
+            id="run-directory"
+            value={runDirectory}
+            onChange={(event) => setRunDirectory(event.target.value)}
+          />
+          <button
+            type="button"
+            onClick={() => setRunMessage(`Ready to run in “${runDirectory}”.`)}
+          >
+            ▶ Run Pipeline
+          </button>
+          <p role="status">{runMessage}</p>
+        </section>
+      </aside>
     </main>
   )
 }
