@@ -61,6 +61,7 @@ namespace Genomix.Infrastructure.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<int>("ContainerID")
+                        .HasMaxLength(255)
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTime>("CreatedAt")
@@ -87,14 +88,18 @@ namespace Genomix.Infrastructure.Migrations
 
                     b.Property<string>("Status")
                         .IsRequired()
-                        .HasColumnType("TEXT");
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("status");
 
                     b.Property<Guid>("ToolID")
                         .HasColumnType("TEXT");
 
                     b.HasKey("JobID");
 
-                    b.HasIndex("Status");
+                    b.HasIndex("RequesterID");
+
+                    b.HasIndex("ToolID");
 
                     b.ToTable("Jobs");
                 });
@@ -207,6 +212,21 @@ namespace Genomix.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("UserAccount");
+                });
+
+            modelBuilder.Entity("Genomix.Core.Entities.Job", b =>
+                {
+                    b.HasOne("Genomix.Core.Entities.UserAccount", null)
+                        .WithMany()
+                        .HasForeignKey("RequesterID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Genomix.Core.Entities.Tool", null)
+                        .WithMany()
+                        .HasForeignKey("ToolID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Genomix.Core.Entities.JobInput", b =>

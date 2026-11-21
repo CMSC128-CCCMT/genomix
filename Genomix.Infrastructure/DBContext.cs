@@ -29,11 +29,29 @@ public class GenomixDbContext : DbContext
         b.Entity<Job>(e =>
         {
             e.HasKey(x => x.JobID);
-            e.Property(x => x.Status).HasConversion<string>();   // store "QUEUED" not 0
-            e.Property(x => x.Parameters).HasConversion(
-                v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
-                v => JsonSerializer.Deserialize<Dictionary<string, object>>(v, (JsonSerializerOptions?)null)!);
-            e.HasIndex(x => x.Status);
+
+            e.Property(x => x.Status)
+                .HasColumnName("status")
+                .HasMaxLength(50)
+                .HasConversion<string>()
+                .IsRequired();
+
+            e.Property(x => x.Parameters)
+                .HasColumnType("TEXT")
+                .HasConversion(
+                    v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                    v => JsonSerializer.Deserialize<Dictionary<string, object>>(
+                        v, (JsonSerializerOptions?)null)!
+                );
+
+            e.Property(x => x.CreatedAt)
+                .IsRequired();
+           
+            e.Property(x => x.ContainerID)
+                .HasMaxLength(255);
+        
+            e.HasOne<Tool>().WithMany().HasForeignKey(x => x.ToolID).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<UserAccount>().WithMany().HasForeignKey(x => x.RequesterID).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<FileRecord>(e =>
