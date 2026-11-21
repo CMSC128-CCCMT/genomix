@@ -31,6 +31,7 @@ namespace Genomix.Infrastructure.Migrations
 
                     b.Property<string>("Format")
                         .IsRequired()
+                        .HasMaxLength(50)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("OriginalFileName")
@@ -50,6 +51,8 @@ namespace Genomix.Infrastructure.Migrations
                     b.HasKey("FileID");
 
                     b.HasIndex("Checksum");
+
+                    b.HasIndex("ProducerID");
 
                     b.ToTable("Files");
                 });
@@ -212,6 +215,15 @@ namespace Genomix.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("UserAccount");
+                });
+
+            modelBuilder.Entity("Genomix.Core.Entities.FileRecord", b =>
+                {
+                    b.HasOne("Genomix.Core.Entities.Job", null)
+                        .WithMany()
+                        .HasForeignKey("ProducerID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Genomix.Core.Entities.Job", b =>

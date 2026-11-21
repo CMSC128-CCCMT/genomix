@@ -58,6 +58,20 @@ public class GenomixDbContext : DbContext
         {
             e.HasKey(x => x.FileID);
             e.HasIndex(x => x.Checksum);
+
+            e.Property(x => x.OriginalFileName)
+                .IsRequired();
+            e.Property(x => x.ServerPath)
+                .IsRequired();
+            e.Property(x => x.Format)
+                .IsRequired()
+                .HasMaxLength(50);
+            e.Property(x => x.Size)
+                .IsRequired();
+            e.Property(x => x.Checksum)
+                .IsRequired();
+
+            e.HasOne<Job>().WithMany().HasForeignKey(x => x.ProducerID).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<JobInput>(e =>
