@@ -125,6 +125,32 @@ namespace Genomix.Infrastructure.Migrations
                     b.ToTable("JobInputs");
                 });
 
+            modelBuilder.Entity("Genomix.Core.Entities.JobOutput", b =>
+                {
+                    b.Property<Guid>("JobOutputID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("FileID")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("JobID")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OutputName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("JobOutputID");
+
+                    b.HasIndex("FileID");
+
+                    b.HasIndex("JobID");
+
+                    b.ToTable("JobOutput");
+                });
+
             modelBuilder.Entity("Genomix.Core.Entities.Tool", b =>
                 {
                     b.Property<Guid>("ToolID")
@@ -189,6 +215,21 @@ namespace Genomix.Infrastructure.Migrations
                         .WithMany()
                         .HasForeignKey("FileID")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Genomix.Core.Entities.Job", null)
+                        .WithMany()
+                        .HasForeignKey("JobID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Genomix.Core.Entities.JobOutput", b =>
+                {
+                    b.HasOne("Genomix.Core.Entities.FileRecord", null)
+                        .WithMany()
+                        .HasForeignKey("FileID")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
                     b.HasOne("Genomix.Core.Entities.Job", null)

@@ -13,8 +13,10 @@ public class GenomixDbContext : DbContext
     public DbSet<JobInput> JobInputs => Set<JobInput>();
 	public DbSet<UserAccount> UserAccount => Set<UserAccount>();
 
-    // add Tool, UserAccount, JobOutput once you have those entities
+    // add Tool, JobOutput once you have those entities
     public DbSet<Tool> Tool => Set<Tool>();
+    public DbSet<JobOutput> JobOutput => Set<JobOutput>();
+
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -63,6 +65,14 @@ public class GenomixDbContext : DbContext
             
             e.HasIndex(x => x.Status);                    // [ADDED] Index on Status to speed up queries like "all installed tools"
             
+        });
+
+        b.Entity<JobOutput>(e =>                               
+        {
+            e.HasKey(x => x.JobOutputID);
+            e.Property(x => x.OutputName).IsRequired().HasMaxLength(255);
+            e.HasOne<Job>().WithMany().HasForeignKey(x => x.JobID).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<FileRecord>().WithMany().HasForeignKey(x => x.FileID).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }
