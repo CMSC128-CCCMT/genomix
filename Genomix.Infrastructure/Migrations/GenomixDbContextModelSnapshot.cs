@@ -125,6 +125,46 @@ namespace Genomix.Infrastructure.Migrations
                     b.ToTable("JobInputs");
                 });
 
+            modelBuilder.Entity("Genomix.Core.Entities.Tool", b =>
+                {
+                    b.Property<Guid>("ToolID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ImageDigest")
+                        .IsRequired()
+                        .HasMaxLength(128)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ImageReference")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("InstalledAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("ToolID");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("Tool");
+                });
+
             modelBuilder.Entity("Genomix.Core.Entities.UserAccount", b =>
                 {
                     b.Property<Guid>("UserID")

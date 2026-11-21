@@ -12,7 +12,9 @@ public class GenomixDbContext : DbContext
     public DbSet<FileRecord> Files => Set<FileRecord>();
     public DbSet<JobInput> JobInputs => Set<JobInput>();
 	public DbSet<UserAccount> UserAccount => Set<UserAccount>();
+
     // add Tool, UserAccount, JobOutput once you have those entities
+    public DbSet<Tool> Tool => Set<Tool>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -44,6 +46,23 @@ public class GenomixDbContext : DbContext
             e.HasOne<Job>().WithMany().HasForeignKey(x => x.JobID).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<FileRecord>().WithMany().HasForeignKey(x => x.FileID);
             e.HasIndex(x => new { x.JobID, x.InputName, x.FileID }).IsUnique();
+        });
+
+        b.Entity<Tool>(e =>                               // [ADDED] Start configuring the Tool entity
+        {
+            e.HasKey(x => x.ToolID);                      // [ADDED] ToolID is the primary key
+            e.Property(x => x.Name).IsRequired().HasMaxLength(200);
+            // ^ [ADDED] Name is NOT NULL and limited to 200 characters
+            e.Property(x => x.Description).IsRequired();  // [ADDED] Description is NOT NULL (no length limit, so it can hold long text)
+            e.Property(x => x.ImageDigest).IsRequired().HasMaxLength(128);
+            // ^ [ADDED] ImageDigest is NOT NULL, max 128 chars (fits values like "sha256:...")
+            e.Property(x => x.ImageReference).IsRequired().HasMaxLength(500);
+            // ^ [ADDED] ImageReference is NOT NULL, max 500 chars (fits values like "registry/repo:tag")
+            e.Property(x => x.Status).HasMaxLength(50).HasConversion<string>();
+            // ^ [ADDED] Store the InstallStatus enum as text ("INSTALLED") instead of a number (2)
+            
+            e.HasIndex(x => x.Status);                    // [ADDED] Index on Status to speed up queries like "all installed tools"
+            
         });
     }
 }
