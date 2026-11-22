@@ -9,6 +9,8 @@ public class JobInput
 
 	// properties
 	public string InputName { get; set; }
+	public Job Job { get; set; } = null!;
+	public FileRecord File { get; set; } = null!;
 
 
 	public JobInput(

@@ -9,6 +9,8 @@ public class JobOutput
 
 	// properties
 	public string OutputName { get; set; }
+	public Job Job { get; set; } = null!;
+	public FileRecord File { get; set; } = null!;
 
 
 	public JobOutput(

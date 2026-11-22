@@ -15,6 +15,10 @@ public class FileRecord
 	public int Size { get; set; }
 	public int Checksum { get; set; }
 
+	public Job Producer { get; set; } = null!;
+	public ICollection<JobInput> JobInputs { get; set; } = new List<JobInput>();
+	public ICollection<JobOutput> JobOutputs { get; set; } = new List<JobOutput>();
+
 
 	public FileRecord(	
 		Guid fileID,
