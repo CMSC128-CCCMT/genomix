@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Genomix.Core\Genomix.Core.csproj" />
+    <ProjectReference Include="..\Genomix.Infrastructure\Genomix.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

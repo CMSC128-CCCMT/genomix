@@ -1,8 +1,12 @@
+using Genomix.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
+builder.Services.AddDbContext<GenomixDbContext>(opt => opt.UseSqlite("Data Source=genomix.db", b => b.MigrationsAssembly("Genomix.Infrastructure")));
 
 var app = builder.Build();
 

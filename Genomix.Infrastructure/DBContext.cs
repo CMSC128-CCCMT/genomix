@@ -1,0 +1,110 @@
+using System.Text.Json;
+using Genomix.Core.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace Genomix.Infrastructure;
+
+public class GenomixDbContext : DbContext
+{
+    public GenomixDbContext(DbContextOptions<GenomixDbContext> options) : base(options) { }
+
+    public DbSet<Job> Jobs => Set<Job>();
+    public DbSet<FileRecord> Files => Set<FileRecord>();
+    public DbSet<JobInput> JobInputs => Set<JobInput>();
+	public DbSet<UserAccount> UserAccount => Set<UserAccount>();
+
+    // add Tool, JobOutput once you have those entities
+    public DbSet<Tool> Tool => Set<Tool>();
+    public DbSet<JobOutput> JobOutput => Set<JobOutput>();
+
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+		b.Entity<UserAccount>(e =>
+        {
+            e.HasKey(x => x.UserID);
+			e.HasIndex(x => x.Username).IsUnique();
+        });
+
+        b.Entity<Job>(e =>
+        {
+            e.HasKey(x => x.JobID);
+
+            e.Property(x => x.Status)
+                .HasColumnName("status")
+                .HasMaxLength(50)
+                .HasConversion<string>()
+                .IsRequired();
+
+            e.Property(x => x.Parameters)
+                .HasColumnType("TEXT")
+                .HasConversion(
+                    v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                    v => JsonSerializer.Deserialize<Dictionary<string, object>>(
+                        v, (JsonSerializerOptions?)null)!
+                );
+
+            e.Property(x => x.CreatedAt)
+                .IsRequired();
+           
+            e.Property(x => x.ContainerID)
+                .HasMaxLength(255);
+        
+            e.HasOne<Tool>().WithMany().HasForeignKey(x => x.ToolID).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<UserAccount>().WithMany().HasForeignKey(x => x.RequesterID).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<FileRecord>(e =>
+        {
+            e.HasKey(x => x.FileID);
+            e.HasIndex(x => x.Checksum);
+
+            e.Property(x => x.OriginalFileName)
+                .IsRequired();
+            e.Property(x => x.ServerPath)
+                .IsRequired();
+            e.Property(x => x.Format)
+                .IsRequired()
+                .HasMaxLength(50);
+            e.Property(x => x.Size)
+                .IsRequired();
+            e.Property(x => x.Checksum)
+                .IsRequired();
+
+            e.HasOne<Job>().WithMany().HasForeignKey(x => x.ProducerID).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<JobInput>(e =>
+        {
+            e.HasKey(x => x.JobInputID);
+            e.HasOne<Job>().WithMany().HasForeignKey(x => x.JobID).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<FileRecord>().WithMany().HasForeignKey(x => x.FileID);
+            e.HasIndex(x => new { x.JobID, x.InputName, x.FileID }).IsUnique();
+        });
+
+        b.Entity<Tool>(e =>                               // [ADDED] Start configuring the Tool entity
+        {
+            e.HasKey(x => x.ToolID);                      // [ADDED] ToolID is the primary key
+            e.Property(x => x.Name).IsRequired().HasMaxLength(200);
+            // ^ [ADDED] Name is NOT NULL and limited to 200 characters
+            e.Property(x => x.Description).IsRequired();  // [ADDED] Description is NOT NULL (no length limit, so it can hold long text)
+            e.Property(x => x.ImageDigest).IsRequired().HasMaxLength(128);
+            // ^ [ADDED] ImageDigest is NOT NULL, max 128 chars (fits values like "sha256:...")
+            e.Property(x => x.ImageReference).IsRequired().HasMaxLength(500);
+            // ^ [ADDED] ImageReference is NOT NULL, max 500 chars (fits values like "registry/repo:tag")
+            e.Property(x => x.Status).HasMaxLength(50).HasConversion<string>();
+            // ^ [ADDED] Store the InstallStatus enum as text ("INSTALLED") instead of a number (2)
+            
+            e.HasIndex(x => x.Status);                    // [ADDED] Index on Status to speed up queries like "all installed tools"
+            
+        });
+
+        b.Entity<JobOutput>(e =>                               
+        {
+            e.HasKey(x => x.JobOutputID);
+            e.Property(x => x.OutputName).IsRequired().HasMaxLength(255);
+            e.HasOne<Job>().WithMany().HasForeignKey(x => x.JobID).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<FileRecord>().WithMany().HasForeignKey(x => x.FileID).OnDelete(DeleteBehavior.Restrict);
+        });
+    }
+}
