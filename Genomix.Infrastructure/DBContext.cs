@@ -13,7 +13,6 @@ public class GenomixDbContext : DbContext
     public DbSet<JobInput> JobInputs => Set<JobInput>();
 	public DbSet<UserAccount> UserAccount => Set<UserAccount>();
 
-    // add Tool, JobOutput once you have those entities
     public DbSet<Tool> Tool => Set<Tool>();
     public DbSet<JobOutput> JobOutput => Set<JobOutput>();
 
@@ -50,8 +49,11 @@ public class GenomixDbContext : DbContext
             e.Property(x => x.ContainerID)
                 .HasMaxLength(255);
         
-            e.HasOne<Tool>().WithMany().HasForeignKey(x => x.ToolID).OnDelete(DeleteBehavior.Cascade);
-            e.HasOne<UserAccount>().WithMany().HasForeignKey(x => x.RequesterID).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne(x => x.Tool).WithMany(x => x.Jobs).HasForeignKey(x => x.ToolID).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Requester).WithMany(x => x.StartedJobs).HasForeignKey(x => x.RequesterID).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Inputs).WithOne(x => x.Job).HasForeignKey(x => x.JobID).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.Outputs).WithOne(x => x.Job).HasForeignKey(x => x.JobID).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.ProducedFiles).WithOne(x => x.Producer).HasForeignKey(x => x.ProducerID).OnDelete(DeleteBehavior.Cascade);
         });
 
         b.Entity<FileRecord>(e =>
@@ -71,14 +73,13 @@ public class GenomixDbContext : DbContext
             e.Property(x => x.Checksum)
                 .IsRequired();
 
-            e.HasOne<Job>().WithMany().HasForeignKey(x => x.ProducerID).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(x => x.JobInputs).WithOne(x => x.File).HasForeignKey(x => x.FileID);
+            e.HasMany(x => x.JobOutputs).WithOne(x => x.File).HasForeignKey(x => x.FileID).OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<JobInput>(e =>
         {
             e.HasKey(x => x.JobInputID);
-            e.HasOne<Job>().WithMany().HasForeignKey(x => x.JobID).OnDelete(DeleteBehavior.Cascade);
-            e.HasOne<FileRecord>().WithMany().HasForeignKey(x => x.FileID);
             e.HasIndex(x => new { x.JobID, x.InputName, x.FileID }).IsUnique();
         });
 
@@ -103,8 +104,6 @@ public class GenomixDbContext : DbContext
         {
             e.HasKey(x => x.JobOutputID);
             e.Property(x => x.OutputName).IsRequired().HasMaxLength(255);
-            e.HasOne<Job>().WithMany().HasForeignKey(x => x.JobID).OnDelete(DeleteBehavior.Cascade);
-            e.HasOne<FileRecord>().WithMany().HasForeignKey(x => x.FileID).OnDelete(DeleteBehavior.Restrict);
         });
     }
 }

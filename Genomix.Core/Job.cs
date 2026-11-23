@@ -24,6 +24,12 @@ public class Job
 	public int ExitCode { get; set; }
 	public string? ErrorMessage { get; set; }
 
+	public UserAccount Requester { get; set; } = null!;
+	public Tool Tool { get; set; } = null!;
+	public ICollection<JobInput> Inputs { get; set; } = new List<JobInput>();
+	public ICollection<JobOutput> Outputs { get; set; } = new List<JobOutput>();
+	public ICollection<FileRecord> ProducedFiles { get; set; } = new List<FileRecord>();
+
 
 	public Job(
 		Guid jobID,

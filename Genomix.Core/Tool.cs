@@ -22,6 +22,7 @@ public class Tool
 	public string ImageReference { get; set; }
 	public InstallStatus Status { get; set; }
 	public DateTime InstalledAt { get; set; }
+	public ICollection<Job> Jobs { get; set; } = new List<Job>();
 
 	public Tool(
 		Guid toolID,
