@@ -253,6 +253,16 @@ function EditorPage() {
   const [toolSearch, setToolSearch] = useState('')
   const [runDirectory, setRunDirectory] = useState('run-10292026-311')
   const [runMessage, setRunMessage] = useState('')
+  const [workflowSearch, setWorkflowSearch] = useState('')
+  const [workflows, setWorkflows] = useState([
+    { id: 1, name: 'Workflow 1', tags: 'Tags', starred: false },
+    { id: 2, name: 'Workflow 2', tags: 'Tags', starred: false },
+  ])
+  const [selectedWorkflowId, setSelectedWorkflowId] = useState<number | null>(1)
+
+  const filteredWorkflows = workflows.filter((workflow) =>
+    workflow.name.toLowerCase().includes(workflowSearch.trim().toLowerCase()),
+  )
 
   const toolGroups = [
     { name: 'Input', tools: ['Input'] },
@@ -271,19 +281,76 @@ function EditorPage() {
     }))
     .filter((group) => group.tools.length > 0 || !toolSearch.trim())
 
+
+  const sidebarActions = [
+    { id: 'search', label: 'Search', icon: '⌕' },
+    { id: 'workflows', label: 'Workflows', icon: '≡' },
+    { id: 'report', label: 'Report', icon: '⚑' },
+    { id: 'attributes', label: 'Attributes', icon: '⌁' },
+    { id: 'notifications', label: 'Notifications', icon: '♙' },
+
+    ]
+
   return (
     <main className="editor-layout">
       <aside className="editor-files">
-        <section>
-          <h2>Input</h2>
-          <p>No files in queue</p>
-        </section>
-        <section>
-          <h2>Output</h2>
-          <p>Upload test files here</p>
+        <nav className="sidebar-icon-rail">
+          {sidebarActions.map((action) => (
+          <button
+            className="sidebar-action"
+            type="button"
+            key={action.id}
+            aria-label={action.label}
+          >
+            <span className="sidebar-action-icon" aria-hidden="true">
+              {action.icon}
+            </span>
+            <span className="sidebar-action-label">{action.label}</span>
+          </button>
+        ))}
+        </nav>
+
+        <section className="sidebar-workflows">
+          <header className="sidebar-header">
+            <h2>Workflows</h2>
+            <button type="button" aria-label="Add workflow">+</button>
+          </header>
+
+          <input 
+            className="sidebar-search"
+            aria-label="Search workflows"
+            placeholder="Search"
+            value={workflowSearch}
+            onChange={(event) => setWorkflowSearch(event.target.value)} 
+            />
+
+          <div className="workflow-list">
+            {filteredWorkflows.map((workflow) => (
+              <article
+                className={`workflow-item ${
+                  selectedWorkflowId === workflow.id ? 'is-selected' : ''
+                }`}
+                key={workflow.id}
+                onClick={() => setSelectedWorkflowId(workflow.id)}
+                >
+                  <div className="workflow-item-row">
+                    <strong>{workflow.name}</strong>
+                    <button type="button" aria-label={`Star ${workflow.name}`}>
+                      ☆
+                    </button>
+                  </div>
+
+                  <div className="workflow-item-row">
+                    <button type="button">{workflow.tags}</button>
+                    <button type="button" aria-label={`Edit ${workflow.name}`}>
+                      Edit
+                    </button>
+                  </div>
+              </article>
+            ))}
+          </div>
         </section>
       </aside>
-
       <section className="editor-workspace">
         <header className="editor-header">
           <button type="button" onClick={() => navigate('/')}>
@@ -291,6 +358,14 @@ function EditorPage() {
           </button>
           <h1>{workflowName}</h1>
         </header>
+        <div className="editor-tabs">
+            <button className="editor-tab is-active" type="button">
+              Workflow
+            </button>
+            <button className="new-tab" type="button" aria-label="Add tab">
+              +
+            </button>
+        </div>
         <WorkflowCanvas />
       </section>
 
