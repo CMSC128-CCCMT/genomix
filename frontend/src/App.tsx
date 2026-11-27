@@ -233,7 +233,11 @@ function WorkflowCanvas() {
         onInit={setFlowInstance}
         fitView
       >
-        
+
+        <Background variant={BackgroundVariant.Lines}
+          gap={24}
+          color="#efbcbc"/>
+              
         <Controls />
       </ReactFlow>
     </div>
