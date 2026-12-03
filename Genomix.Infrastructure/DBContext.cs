@@ -4,6 +4,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Genomix.Infrastructure;
 
+// Class: DBContext.cs {white}
+/*
+Configures the EF Core relationships and SQLite persistence. The 
+project also has migrations for the schema.
+*/
+
+
 public class GenomixDbContext : DbContext
 {
     public GenomixDbContext(DbContextOptions<GenomixDbContext> options) : base(options) { }

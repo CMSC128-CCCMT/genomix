@@ -17,10 +17,10 @@ public class Job
 	// properties
 	public Dictionary<string, object> Parameters { get; set; }
 	public DateTime CreatedAt { get; set; }
-	public DateTime StartedAt { get; set; }
-	public DateTime FinishedAt { get; set; }
+	public DateTime? StartedAt { get; set; }
+	public DateTime? FinishedAt { get; set; }
 	public JobStatus Status { get; set; }
-	public int ContainerID { get; set; }
+	public string ContainerID { get; set; }
 	public int ExitCode { get; set; }
 	public string? ErrorMessage { get; set; }
 
@@ -37,10 +37,10 @@ public class Job
 		Guid toolID,
 		Dictionary<string, object> parameters,
 		DateTime createdAt,
-		DateTime startedAt,
-		DateTime finishedAt,
+		DateTime? startedAt,
+		DateTime? finishedAt,
 		JobStatus status,
-		int containerID,
+		string containerID,
 		int exitCode,
 		string? errorMessage		
 	)

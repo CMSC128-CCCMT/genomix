@@ -4,6 +4,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Genomix.Api.Endpoints;
 
+// Class: ResourceEndpoints.cs {white}
+/*
+This class contains the definition of the endpoints that let the 
+frontend access data from the database.
+
+Currently contains GET endpoints to retrieve all users, tools, jobs, 
+and files, as well as GET endpoints to retrieve a single user, tool, 
+job, or file by its ID.
+*/
+
+
 public static class ResourceEndpoints
 {
 	public static IEndpointRouteBuilder MapResourceEndpoints(this IEndpointRouteBuilder app)
@@ -171,10 +182,10 @@ public sealed record JobSummary(
 	Guid ToolID,
 	Dictionary<string, object> Parameters,
 	DateTime CreatedAt,
-	DateTime StartedAt,
-	DateTime FinishedAt,
+	DateTime? StartedAt,
+	DateTime? FinishedAt,
 	JobStatus Status,
-	int ContainerID,
+	string ContainerID,
 	int ExitCode,
 	string? ErrorMessage);
 
