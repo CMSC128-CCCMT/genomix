@@ -1,6 +1,8 @@
 using System.Text.Json.Serialization;
+using Genomix.Core.Entities;
 using Genomix.Api.Endpoints;
 using Genomix.Infrastructure;
+using Genomix.Api.Debug;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -19,6 +21,15 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
+
+/*
+uncomment this and restart backend to seed dummy tool/user:
+
+if (app.Environment.IsDevelopment())
+{
+    await UserToolSeeder.SeedAsync(app.Services);
+}
+*/
 
 app.UseHttpsRedirection();
 app.MapResourceEndpoints();
