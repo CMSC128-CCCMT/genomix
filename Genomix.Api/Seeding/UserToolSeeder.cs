@@ -1,6 +1,10 @@
-using Genomix.Core;
+using System.Text.Json.Serialization;
+using Genomix.Core.Entities;
+using Genomix.Api.Endpoints;
+using Genomix.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 
-namespace Genomix.Api.Debug;
+namespace Genomix.Api.Seeding;
 
 // Debug tool: UserToolSeeder.cs {white}
 /*
@@ -33,7 +37,7 @@ public static class UserToolSeeder
 		CancellationToken cancellationToken
 	)
 	{
-		await using var scope = app.Services.CreateAsyncScope();
+		await using var scope = services.CreateAsyncScope();
 		var db = scope.ServiceProvider.GetRequiredService<GenomixDbContext>();
 
 		var userId = Guid.Parse("11111111-1111-1111-1111-111111111111");
@@ -43,7 +47,7 @@ public static class UserToolSeeder
 		}
 
 		var toolId = Guid.Parse("22222222-2222-2222-2222-222222222222");
-		if (!await db.Tool.AnyAsync(tool => tool.ToolID == toolId))
+		if (!await db.Tool.AnyAsync(tool => tool.ToolID == toolId, cancellationToken))
 		{
 			db.Tool.Add(new Tool(
 				toolId,
@@ -55,6 +59,6 @@ public static class UserToolSeeder
 				DateTime.UtcNow));
 		}
 
-		await db.SaveChangesAsync();
+		await db.SaveChangesAsync(cancellationToken);
 	}
 }

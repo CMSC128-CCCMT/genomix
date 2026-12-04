@@ -5,6 +5,7 @@ public enum JobStatus
 	QUEUED,
 	RUNNING,
 	FINISHED,
+	FAILED
 }
 
 public class Job
