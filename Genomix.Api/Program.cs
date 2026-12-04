@@ -20,7 +20,7 @@ builder.Services.AddDbContext<GenomixDbContext>(options =>
         sqlite => sqlite.MigrationsAssembly("Genomix.Infrastructure")
     )
 );
-builder.Services.AddSingleton<IJobRunner, FakeJobRunner>();
+builder.Services.AddSingleton<IJobRunner, DockerJobRunner>();
 builder.Services.AddHostedService<JobWorker>();
 
 

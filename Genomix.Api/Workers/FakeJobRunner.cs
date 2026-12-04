@@ -12,7 +12,6 @@ implementation that uses the job’s tool image.
 
 public sealed record JobRunResult(string ContainerId, int ExitCode);
 
-
 public sealed class FakeJobRunner : IJobRunner
 {
     public async Task<JobRunResult> RunAsync(
