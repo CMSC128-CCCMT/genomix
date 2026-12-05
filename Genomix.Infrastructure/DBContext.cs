@@ -1,8 +1,16 @@
 using System.Text.Json;
 using Genomix.Core.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace Genomix.Infrastructure;
+
+// Class: DBContext.cs {white}
+/*
+Configures the EF Core relationships and SQLite persistence. The 
+project also has migrations for the schema.
+*/
+
 
 public class GenomixDbContext : DbContext
 {
@@ -42,6 +50,20 @@ public class GenomixDbContext : DbContext
                     v => JsonSerializer.Deserialize<Dictionary<string, object>>(
                         v, (JsonSerializerOptions?)null)!
                 );
+
+            var commandBody = e.Property(x => x.CommandBody)
+                .HasColumnType("TEXT")
+                .HasConversion(
+                    v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                    v => JsonSerializer.Deserialize<string[]>(
+                        v, (JsonSerializerOptions?)null)!
+                );
+            commandBody.Metadata.SetValueComparer(new ValueComparer<string[]>(
+                (left, right) => left.SequenceEqual(right),
+                value => value.Aggregate(0, (hash, item) => HashCode.Combine(hash, item)),
+                value => value.ToArray()
+            ));
+            commandBody.HasDefaultValueSql("'[]'");
 
             e.Property(x => x.CreatedAt)
                 .IsRequired();
