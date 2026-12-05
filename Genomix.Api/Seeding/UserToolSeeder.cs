@@ -47,17 +47,18 @@ public static class UserToolSeeder
 		}
 
 		var imageDigest = "sha256:7b8f85bb68da3a0905aa05f525bf41a5ac888844fcafcd3449427d3e88991a23";
-		var toolId = Guid.Parse("22222222-2222-2222-2222-222222222223");
+		var toolId = Guid.Parse("22222222-2222-2222-2222-222222222225");
 		if (!await db.Tool.AnyAsync(tool => tool.ToolID == toolId, cancellationToken))
 		{
 			db.Tool.Add(new Tool(
-				toolId,
-				"Alpine test tool",
-				"Local test tool record",
-				imageDigest,
-				"alpine:3.21",
-				InstallStatus.NOT_INSTALLED,
-				DateTime.UtcNow));
+				toolID : toolId,
+				name : "Alpine test tool",
+				description : "Local test tool record",
+				imageDigest : imageDigest,
+				imageReference : "biocontainers/fastqc:v0.11.9_cv8",
+				status : InstallStatus.NOT_INSTALLED,
+				installedAt : DateTime.UtcNow
+			));
 		}
 
 		await db.SaveChangesAsync(cancellationToken);

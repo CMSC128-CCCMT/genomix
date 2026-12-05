@@ -81,7 +81,28 @@ public sealed class DockerJobRunner : IJobRunner
 		asynchronously create a container using the image as the
 		blueprint as intended
 		*/
-		string[] fullCommandArray = ["sh", "-c", .. job.CommandBody];
+		string[] fullCommandArray = ["sh", "-c", job.CommandBody[0], "-o", "/out"];
+
+		// var container = await dockerClient.Containers.CreateContainerAsync(
+		// 	new CreateContainerParameters
+		// 	{
+		// 		Image = imageReference,
+		// 		Cmd = fullCommandArray,
+		// 		AttachStdout = true,
+		// 		AttachStderr = true,
+		// 		Tty = false,
+		// 		HostConfig = new HostConfig
+		// 		{
+		// 			AutoRemove = false
+		// 		},
+		// 		Name = $"genomix-job-{job.JobID:N}"
+		// 	},
+		// 	cancellationToken
+		// );
+
+		var hostInputDir = @"C:\dev\Genomix\TestData"; 
+		var hostOutDir   = Path.GetFullPath(Path.Combine("jobs", job.JobID.ToString()));
+		Directory.CreateDirectory(hostOutDir);
 
 		var container = await dockerClient.Containers.CreateContainerAsync(
 			new CreateContainerParameters
@@ -91,11 +112,16 @@ public sealed class DockerJobRunner : IJobRunner
 				AttachStdout = true,
 				AttachStderr = true,
 				Tty = false,
+				Name = $"genomix-job-{job.JobID:N}",
+				// Cmd = new List<string> { "fastqc", "/data/sample.fastq", "-o", "/out" },
 				HostConfig = new HostConfig
 				{
-					AutoRemove = false
-				},
-				Name = $"genomix-job-{job.JobID:N}"
+					Binds = new List<string>
+					{
+						$"{hostInputDir}:/data",
+						$"{hostOutDir}:/out"
+					}
+				}
 			},
 			cancellationToken
 		);
@@ -108,6 +134,8 @@ public sealed class DockerJobRunner : IJobRunner
 			throw new InvalidOperationException(
 				$"Docker did not return a container ID for job {job.JobID}.");
 		}
+
+		Directory.CreateDirectory(hostOutDir);
 
 		/*
 		try to start the container, again asynchronously, and

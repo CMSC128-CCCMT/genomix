@@ -277,7 +277,8 @@ public sealed record FileSummary(
 	string Format,
 	int Size,
 	int Checksum,
-	DateTime CreatedAt);
+	DateTime CreatedAt
+);
 
 
 /*
