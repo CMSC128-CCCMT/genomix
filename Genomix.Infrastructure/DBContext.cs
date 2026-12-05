@@ -11,10 +11,10 @@ public class GenomixDbContext : DbContext
     public DbSet<Job> Jobs => Set<Job>();
     public DbSet<FileRecord> Files => Set<FileRecord>();
     public DbSet<JobInput> JobInputs => Set<JobInput>();
-	public DbSet<UserAccount> UserAccount => Set<UserAccount>();
+	public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
 
-    public DbSet<Tool> Tool => Set<Tool>();
-    public DbSet<JobOutput> JobOutput => Set<JobOutput>();
+    public DbSet<Tool> Tools => Set<Tool>();
+    public DbSet<JobOutput> JobOutputs => Set<JobOutput>();
 
 
     protected override void OnModelCreating(ModelBuilder b)
