@@ -635,3 +635,188 @@ The following functionality is handled entirely by the frontend and does not req
 The backend is responsible for **authentication, workflow data, tool definitions, workflow updates, and pipeline execution**.
 
 The frontend is responsible for **UI interactions, canvas manipulation, navigation, and temporary interface state**.
+
+
+# Genomix File Maps
+
+Diagrams are written in Mermaid, so they render on GitHub, GitLab and in VS Code with a Mermaid preview extension.
+
+## 1. Frontend file map
+
+`LoginPage` sits outside the shell, so it never shows the sidebar. Every other page goes through `RequireAuth` and then `AppShell`.
+
+```mermaid
+flowchart TD
+    main["main.tsx<br/>BrowserRouter"] --> app["App.tsx<br/>AuthProvider + routes"]
+    app --> login["LoginPage<br/>no sidebar"]
+    app --> req["RequireAuth<br/>redirects if logged out"]
+    req --> shell["AppShell<br/>holds activePanel state"]
+    shell --> sidebar["Sidebar<br/>3 nav items"]
+    shell --> panel["SidePanel<br/>collapsible"]
+    shell --> main_area["Main area<br/>router Outlet"]
+    panel --> panels["SearchPanel<br/>or WorkflowListPanel"]
+    main_area --> pages["HomePage<br/>or WorkflowsIndexPage"]
+```
+
+| File | Role |
+|---|---|
+| `main.tsx` | Mounts React and wraps the app in `BrowserRouter` |
+| `App.tsx` | Wraps routes in `AuthProvider` and defines the routes only |
+| `RequireAuth.tsx` | Redirects to `/login` when there is no user |
+| `AppShell.tsx` | Layout route. Holds `activePanel` (`'search' \| 'workflows' \| null`) |
+| `Sidebar.tsx` | Search, Workflows, Exit, and the avatar (click to log out) |
+| `SidePanel.tsx` | Renders `SearchPanel` or `WorkflowListPanel`, or nothing when collapsed |
+| `HomePage.tsx` | Placeholder entry page, content to be decided |
+| `WorkflowsIndexPage.tsx` | Static sample cards for now |
+
+## 2. Login request path
+
+One login request, from the browser to the database. The response returns along the same path, and `AuthProvider` saves the user in `localStorage`.
+
+```mermaid
+flowchart LR
+    subgraph FE["Frontend (React, Vite)"]
+        direction LR
+        lp["LoginPage<br/>calls login(name)"] --> ap["AuthProvider<br/>saves user locally"]
+        ap --> cl["api/client.ts<br/>fetch + base URL"]
+    end
+
+    subgraph BE["Backend (.NET API)"]
+        direction RL
+        prog["Program.cs<br/>CORS, then routes"] --> ae["AuthEndpoints.cs<br/>POST /auth/login"]
+        ae --> ctx["GenomixDbContext<br/>EF Core"]
+        ctx --> db[("genomix.db<br/>UserAccounts table")]
+    end
+
+    cl -- "HTTP request" --> prog
+```
+
+| Step | File | What happens |
+|---|---|---|
+| 1 | `LoginPage.tsx` | User submits a name and calls `login(name)` |
+| 2 | `AuthProvider.tsx` | Sends the name through the API client, saves the returned user |
+| 3 | `api/client.ts` | `POST {VITE_API_URL}/auth/login`. Every backend call goes through here |
+| 4 | `Program.cs` | CORS allows `http://localhost:5173`, then routes the request |
+| 5 | `AuthEndpoints.cs` | Looks up the name (case-insensitive). Returns the user, or 404 `User not found` |
+| 6 | `GenomixDbContext` | EF Core runs the query against `genomix.db` |
+
+## 3. Where the two sides meet
+
+`api/client.ts` is the only place the frontend talks to the backend. Later features (workflow list, save, run) use the same path and enter through `Program.cs` the same way.
+
+
+# Running the App (frontend + backend)
+
+The frontend and the API are separate programs. Both must be running.
+
+| Terminal | Folder | Command | Address |
+|---|---|---|---|
+| 1 (API) | solution folder | `dotnet run --project Genomix.Api --launch-profile http` | `http://localhost:5222` |
+| 2 (frontend) | `frontend/` | `npm run dev` | `http://localhost:5173` |
+
+- Start the API first and wait for `Now listening on: http://localhost:5222`.
+- `frontend/.env.local` must contain `VITE_API_URL=http://localhost:5222`. Restart `npm run dev` after changing it.
+- `Cannot reach the server` / `ERR_CONNECTION_REFUSED` in the browser console almost always means the API is not running.
+- API code changes need a restart. To restart automatically on save, use `dotnet watch run --project Genomix.Api --launch-profile http`.
+
+# Status (updated)
+
+- Done: login page (name-only), `POST /auth/login`, app shell (sidebar, collapsible side panel), CORS, static Workflows list and cards.
+- Placeholder: entry page after login (`HomePage`), Search panel contents.
+- Login test user: `admin` (see the TODO below about how it is created).
+
+# Adding a new API call
+
+Every call follows the same five steps. Example: `GET /tools`.
+
+## Backend (`Genomix.Api`)
+
+**1. Create `Endpoints/ToolEndpoints.cs`:**
+
+```csharp
+using Genomix.Infrastructure;
+using Microsoft.EntityFrameworkCore;
+
+namespace Genomix.Api.Endpoints;
+
+public static class ToolEndpoints
+{
+    public static void MapToolEndpoints(this IEndpointRouteBuilder app)
+    {
+        app.MapGet("/tools", async (GenomixDbContext db) =>
+            await db.Tools
+                .AsNoTracking()
+                .OrderBy(t => t.Name)
+                .Select(t => new { t.ToolID, t.Name, t.Description, t.Status })
+                .ToListAsync());
+    }
+}
+```
+
+- Return a trimmed object (`Select(...)`), not the entity. Entities have navigation properties (`Jobs`) and fields the frontend should not see (`ImageDigest`).
+- `GenomixDbContext` is injected automatically because `AddDbContext` is already registered.
+
+**2. Register it in `Program.cs`**, next to the other map calls:
+
+```csharp
+app.MapToolEndpoints();
+```
+
+**3. Restart the API and test it alone, before touching the frontend:**
+
+```bash
+curl http://localhost:5222/tools
+```
+
+## Frontend (`frontend/src`)
+
+JSON property names arrive in camelCase (`ToolID` becomes `toolID`).
+
+**4. Add the type and the call** in `features/tools/`:
+
+```ts
+// types.ts
+export interface Tool {
+  toolID: string
+  name: string
+  description: string
+  status: string
+}
+
+// api.ts
+import { api } from '../../api/client'
+import type { Tool } from './types'
+
+export const getTools = () => api<Tool[]>('/tools')
+```
+
+**5. Use it in a component** (load on mount, handle loading and error):
+
+```tsx
+const [tools, setTools] = useState<Tool[]>([])
+const [error, setError] = useState('')
+
+useEffect(() => {
+  getTools().then(setTools).catch((e: Error) => setError(e.message))
+}, [])
+```
+
+Rules:
+- Components never call `fetch` directly. They call a function in a feature's `api.ts`, which calls `api()` in `api/client.ts`.
+- For POST/PUT/PATCH, pass the method and a JSON body:
+  `api<Workflow>('/workflows', { method: 'POST', body: JSON.stringify(data) })`
+- Error messages from the backend (`{ "message": "..." }`) become `ApiError.message` in the frontend.
+- If a call fails in the browser, check the Network tab: red request = API not running or CORS, 404 = route not mapped in `Program.cs`, 500 = read the API terminal.
+
+# Next steps
+
+1. `GET /tools` (steps above). Show the result in a temporary list to confirm it works.
+2. `Workflow` entity, migration, and `GET /workflows` + `POST /workflows`.
+3. Replace the static data in `WorkflowListPanel` and `WorkflowsIndexPage` with the real list.
+4. Editor canvas (React Flow), then save/load (`PUT /workflows/{id}`).
+
+# Known TODOs (additions)
+
+- `Program.cs` and `DBContext.cs` both define the `admin` user: a manual row in the database and a `HasData(...)` seed. Pick one before the next migration, or the seed will fail on the unique `Username` index.
+- `app.UseHttpsRedirection()` only runs outside development, so it cannot break the browser's CORS check.
+- `Program.cs` pins the database to `Genomix.Api/genomix.db` so it does not depend on the folder the command runs from.
