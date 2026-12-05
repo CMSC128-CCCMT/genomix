@@ -25,6 +25,7 @@ builder.Services.AddHostedService<JobWorker>();
 
 
 var app = builder.Build();
+await app.Services.MigrateDatabaseAsync();
 
 if (app.Environment.IsDevelopment())
 {
@@ -33,13 +34,14 @@ if (app.Environment.IsDevelopment())
 
 /*
 uncomment this and restart backend to seed dummy tool/user:
+*/
 
 if (app.Environment.IsDevelopment())
 {
     CancellationToken cancellationToken = default;
     await UserToolSeeder.SeedAsync(app.Services, cancellationToken);
 }
-*/
+
 
 app.UseHttpsRedirection();
 app.MapResourceEndpoints();

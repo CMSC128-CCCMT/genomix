@@ -92,7 +92,7 @@ public static class ResourceEndpoints
 		API endpoint
 		*/
 		jobs.MapPost("", async (
-			CreateJobRequest request,
+			CreateJobRequest request, // reminder: the form of the JSON is defined by this record
 			GenomixDbContext db,
 			CancellationToken cancellationToken) =>
 		{
@@ -135,6 +135,7 @@ public static class ResourceEndpoints
 				request.RequesterID,
 				request.ToolID,
 				request.Parameters ?? new Dictionary<string, object>(),
+				request.Arguments ?? [],
 				DateTime.UtcNow,
 				null,
 				null,
@@ -286,5 +287,6 @@ format the client needs to send to create a Job in the backend)
 public sealed record CreateJobRequest(
 	Guid RequesterID,	// ID of the user who requested
 	Guid ToolID, 		// an ID to an existing tool
+	string[] Arguments, // the actual command they wanna run
 	Dictionary<string, object>? Parameters
 );

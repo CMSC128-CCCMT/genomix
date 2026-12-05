@@ -46,14 +46,15 @@ public static class UserToolSeeder
 			db.UserAccount.Add(new UserAccount(userId, "test-user"));
 		}
 
-		var toolId = Guid.Parse("22222222-2222-2222-2222-222222222222");
+		var imageDigest = "sha256:7b8f85bb68da3a0905aa05f525bf41a5ac888844fcafcd3449427d3e88991a23";
+		var toolId = Guid.Parse("22222222-2222-2222-2222-222222222223");
 		if (!await db.Tool.AnyAsync(tool => tool.ToolID == toolId, cancellationToken))
 		{
 			db.Tool.Add(new Tool(
 				toolId,
 				"Alpine test tool",
 				"Local test tool record",
-				"",
+				imageDigest,
 				"alpine:3.21",
 				InstallStatus.NOT_INSTALLED,
 				DateTime.UtcNow));
