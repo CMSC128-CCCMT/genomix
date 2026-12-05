@@ -317,3 +317,321 @@ The C# entities and the dbdiagram `.sql` file don't fully agree yet. Items to re
 - `Tool`, `UserAccount`, and `JobOutput` entities don't exist in C# yet.
 - `JobInput.InputName` vs `slot_name` in the SQL: pick one name.
 
+
+
+# App Structure with frontend + backend as of Dec 5 2026 6: 04 pm
+|-- .gitattributes
+|-- .gitignore
+|-- dotnet-tools.json
+|-- frontend
+  |-- .gitignore
+  |-- eslint.config.js
+  |-- index.html
+  |-- package.json
+  |-- package-lock.json
+  |-- public
+    |-- favicon.svg
+    |-- icons.svg
+  |-- README.md
+  |-- src
+    |-- App.css
+    |-- App.tsx
+    |-- assets
+      |-- hero.png
+      |-- react.svg
+      |-- vite.svg
+    |-- index.css
+    |-- main.tsx
+  |-- tsconfig.app.json
+  |-- tsconfig.json
+  |-- tsconfig.node.json
+  |-- vite.config.ts
+|-- Genomix.Api
+  |-- appsettings.Development.json
+  |-- appsettings.json
+  |-- Endpoints
+    |-- ResourceEndpoints.cs
+  |-- Genomix.Api.csproj
+  |-- Genomix.Api.http
+  |-- Program.cs
+  |-- Properties
+    |-- launchSettings.json
+|-- Genomix.Core
+  |-- Class1.cs
+  |-- FileRecord.cs
+  |-- Genomix.Core.csproj
+  |-- Job.cs
+  |-- JobInput.cs
+  |-- JobOutput.cs
+  |-- Tool.cs
+  |-- UserAccount.cs
+|-- Genomix.Infrastructure
+  |-- Class1.cs
+  |-- DBContext.cs
+  |-- Genomix.Infrastructure.csproj
+  |-- Migrations
+    |-- 20261104072436_InitialCreate.cs
+    |-- 20261104072436_InitialCreate.Designer.cs
+    |-- 20261104091714_AddUser.cs
+    |-- 20261104091714_AddUser.Designer.cs
+    |-- 20261121075426_AddToolTable.cs
+    |-- 20261121075426_AddToolTable.Designer.cs
+    |-- 20261121140311_AddJobOutputTable.cs
+    |-- 20261121140311_AddJobOutputTable.Designer.cs
+    |-- 20261121174106_UpdateJobTable.cs
+    |-- 20261121174106_UpdateJobTable.Designer.cs
+    |-- 20261121181135_UpdateFileRecordTable.cs
+    |-- 20261121181135_UpdateFileRecordTable.Designer.cs
+    |-- GenomixDbContextModelSnapshot.cs
+|-- Genomix.slnx
+|-- Genomix.Tests
+  |-- Genomix.Tests.csproj
+  |-- UnitTest1.cs
+|-- global.json
+|-- README.md
+
+
+
+# Genomix Frontend: Structure & Workflow Saving
+
+## 1. App flow
+
+```
+main.tsx
+  └── App.tsx              (router + auth provider, routes only)
+        ├── /login         LoginPage (no shell)
+        └── AppShell       (layout route, requires login)
+              ├── Sidebar      narrow rail, always visible
+              ├── SidePanel    collapsible; content depends on active nav item
+              └── <Outlet/>    main page area, changes with the URL
+```
+
+- The **Sidebar** never unmounts. Items: Search, Workflows, Exit.
+- The **SidePanel** shows the panel for the active item (SearchPanel or WorkflowListPanel). Clicking the active item again collapses it.
+- **Search** only opens its panel; it has no page or route of its own.
+- **Entry page (`/`)**: sidebar on the left, a description of what Genomix does on the right.
+- **Exit** returns to `/`. It does not close the app.
+
+### Side panel behavior
+
+- Panel state lives in `AppShell` as `activePanel: 'search' | 'workflows' | null`.
+- It starts as `null` (collapsed) when the app loads.
+- Clicking a sidebar item opens its panel. Clicking the active item again collapses it. Clicking a different item switches the panel content.
+- Search only opens `SearchPanel`. It has no route.
+- Workflows opens `WorkflowListPanel` and navigates to `/workflows`.
+- Exit navigates to `/` and collapses the panel.
+
+## 2. Routes
+
+| URL | Main area | Notes |
+|---|---|---|
+| `/login` | LoginPage | Enter a name; checked against UserAccount |
+| `/` | HomePage | App description |
+| `/workflows` | WorkflowsIndexPage | Card grid; list panel open on the left |
+| `/workflows/:workflowId` | WorkflowEditorPage | Editor replaces the card grid |
+
+Rules:
+- The Workflow Editor is only reachable from the Workflows page (Edit button, or `+` for a new workflow).
+- The editor has its own URL, so refresh and bookmarks keep you in the same workflow.
+- `react-router-dom` handles navigation. `@xyflow/react` (React Flow) is used only inside the editor canvas.
+
+## 3. Folder structure (`frontend/src`)
+
+```
+src/
+├── main.tsx
+├── App.tsx                          # providers + <Routes> only
+├── layouts/
+│   └── AppShell.tsx                 # Sidebar + SidePanel + <Outlet/>
+├── auth/
+│   ├── AuthContext.tsx              # current user, login(), logout()
+│   └── RequireAuth.tsx              # redirects to /login
+├── components/
+│   ├── Sidebar/ (Sidebar.tsx, SidebarItem.tsx)
+│   ├── SidePanel/SidePanel.tsx      # collapse behavior, renders active panel
+│   └── ui/
+├── pages/
+│   ├── LoginPage.tsx
+│   ├── HomePage.tsx
+│   └── workflows/
+│       ├── WorkflowsIndexPage.tsx
+│       └── WorkflowEditorPage.tsx
+├── features/
+│   ├── search/
+│   │   └── SearchPanel.tsx          # contents TBD (filters/tags later)
+│   └── workflows/
+│       ├── components/ (WorkflowListPanel, WorkflowListItem, WorkflowCard, WorkflowPreview)
+│       ├── editor/
+│       │   ├── EditorCanvas.tsx
+│       │   ├── EditorToolbar.tsx
+│       │   ├── ToolkitPanel.tsx
+│       │   ├── RunPanel.tsx
+│       │   └── nodes/ (InputDatasetNode.tsx, ToolNode.tsx)
+│       ├── hooks/ (useWorkflows, useWorkflow, useSaveWorkflow)
+│       ├── api.ts
+│       ├── serialize.ts             # React Flow state <-> saved JSON
+│       └── types.ts
+├── api/client.ts
+└── types/tool.ts
+```
+
+Rule of thumb: `pages/` decides *what is on a route*, `features/` holds *how it works*, `components/` holds things used by more than one feature.
+
+## 4. Saving a workflow
+
+### 4.1 Approach
+
+A workflow is edited and saved **as one unit**, so the whole graph is stored as a single JSON document in one column of a `Workflows` table. We do not create a row per node or edge.
+
+Backend entity (new, needs a migration):
+
+| Field | Type | Notes |
+|---|---|---|
+| WorkflowID | Guid | PK |
+| UserID | Guid | FK to UserAccount |
+| Name | string | |
+| IsFavorite | bool | the star |
+| Tags | string (JSON array) | simple for now |
+| GraphJson | string (TEXT) | nodes + edges, see below |
+| SchemaVersion | int | lets us migrate old graphs later |
+| CreatedAt / UpdatedAt | DateTime | |
+
+### 4.2 Graph JSON
+
+```json
+{
+  "schemaVersion": 1,
+  "viewport": { "x": 0, "y": 0, "zoom": 1 },
+  "nodes": [
+    {
+      "id": "n1",
+      "type": "inputDataset",
+      "position": { "x": 120, "y": 80 },
+      "data": {
+        "label": "Input Dataset",
+        "params": { "datasetType": "fasta" }
+      }
+    },
+    
+    {
+      "id": "n2",
+      "type": "tool",
+      "position": { "x": 300, "y": 100 },
+      "data": {
+        "label": "FastQC",
+        "category": "Quality Control",
+        "toolId": "<guid>",
+        "toolVersion": "0.11.9",
+        "params": {}
+      }
+    }
+
+    {
+      "id": "n3",
+      "type": "tool",
+      "position": { "x": 420, "y": 120 },
+      "data": {
+        "label": "SpoTyping",
+        "toolId": "<guid from Tools table>",
+        "toolVersion": "1.0",
+        "params": { "threads": 4 }
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "source": "n1",
+      "sourceHandle": "output",
+      "target": "n3",
+      "targetHandle": "sequenceReads"
+    }
+  ]
+}
+```
+
+Design decisions:
+- **Node IDs are generated on the client** (`crypto.randomUUID()`) so edges can reference nodes before anything is saved.
+- **Edges are stored separately from nodes**, referencing `node id + handle id` on each side. A node can have several ports, so the handle id matters.
+- **A node stores `toolId` + `toolVersion` + `params`, not the tool's full definition.** Ports come from the `Tools` table when loading. Pinning the version means a later tool update doesn't silently change old workflows.
+- **UI-only state is not saved**: selected, dragging, measured size, and so on. `serialize.ts` strips these.
+
+### 4.3 API
+
+| Method | URL | Purpose |
+|---|---|---|
+| GET | `/workflows?search=` | List (name, tags, favorite, updatedAt; no graph) |
+| GET | `/workflows/{id}` | One workflow including graph |
+| POST | `/workflows` | Create (the `+` button) |
+| PUT | `/workflows/{id}` | Save: replaces the whole graph |
+| PATCH | `/workflows/{id}` | Rename / favorite / tags only |
+| DELETE | `/workflows/{id}` | Delete |
+
+### 4.4 Frontend save flow
+
+1. `WorkflowEditorPage` reads `workflowId`, calls `GET /workflows/{id}`, and passes the graph to `EditorCanvas`.
+2. The canvas holds nodes and edges in React Flow state (`useNodesState` / `useEdgesState`).
+3. Any change sets a `dirty` flag. Warn on leaving with unsaved changes.
+4. **Save** calls `serialize()` (React Flow state to graph JSON), then `PUT /workflows/{id}`. On success, clear `dirty`.
+5. Optional later: debounced autosave.
+
+### 4.5 Backend validation on save
+
+The API must not trust the client's graph. Before storing it:
+- Node ids are unique.
+- Every edge's `source` and `target` exist in `nodes`.
+- Every `toolId` exists in `Tools`.
+- Connected ports have compatible types (e.g. fasta to fasta).
+- No cycles (the graph must be a DAG).
+
+### 4.6 Running a workflow
+
+**Run Pipeline** saves first, then calls `POST /workflows/{id}/run` with the run directory name. The backend topologically sorts the graph and creates the `Job`, `JobInput`, and `JobOutput` rows from it. Run history should reference a snapshot of the graph at run time, so later edits don't rewrite what a past run did.
+
+
+- `type` is the React Flow renderer (`inputDataset` or `tool`). The category is in `data.category`.
+- Ports are defined on the tool (Tools table) as `{ id, label, dataType }` lists for inputs and outputs. They are not saved on the node.
+- The Input node is the exception: its output port's `dataType` comes from the dataset type chosen in `params`.
+- Edges reference ports by `sourceHandle` / `targetHandle` (the port `id`).
+
+## 5. Login (v1)
+
+- `POST /auth/login { "name": "..." }` returns the `UserAccount` if the name exists, otherwise 404.
+- Name-only, no password. This selects a user; it is not security.
+- If the name is not found, the login page shows a small red error message under the name input (e.g. "User not found"). No account is created automatically.
+- The error clears when the user edits the input.
+- `UserAccount`: `UserID` (Guid), `Username` (unique).
+- The frontend keeps the user in `AuthContext` and `localStorage`. `RequireAuth` redirects to `/login` if there is no user.
+- Accounts are added directly in the database for now. A "create user" screen can come later if needed.
+
+# Frontend and Backend Integration
+
+## 1. Where the Frontend Talks to the Backend
+
+The following table describes which frontend components communicate with the backend, the API endpoints they use, and when those requests are triggered.
+
+| Frontend Component | Backend API Call | When It Is Triggered |
+|---|---|---|
+| **LoginPage** | `POST /auth/login` | When the user submits a name. |
+| **WorkflowListPanel** | `GET /workflows?search=` | When the panel opens or the user types in its search box. |
+| **WorkflowsIndexPage** (cards) | `GET /workflows` | When the page loads. Uses the same data as the WorkflowListPanel, so both should share one hook. |
+| **WorkflowEditorPage** | `GET /workflows/{id}` | When a workflow is opened. Loads its nodes and edges. |
+| **ToolkitPanel** | `GET /tools` | When the editor opens. Retrieves the available tools, categories, and ports. |
+| **EditorToolbar → Save** | `PUT /workflows/{id}` | When the user clicks the Save button. |
+| **`+` Button** | `POST /workflows` | Creates an empty workflow, then navigates to `/workflows/{newId}`. |
+| **List Item: Rename, Star, Tags** | `PATCH /workflows/{id}` | When the user edits these properties without opening the editor. |
+| **RunPanel → Run Pipeline** | `POST /workflows/{id}/run` | When the user clicks Run. The workflow is saved first. |
+
+## 2. What Stays in the Frontend Only
+
+The following functionality is handled entirely by the frontend and does not require backend API calls:
+
+- **Canvas interactions:** Dragging nodes, drawing connections, panning, zooming, and selecting nodes are managed by React Flow's state in the browser.
+- **Side panel state:** The `activePanel` state and whether the sidebar is collapsed are managed locally.
+- **Search input:** Text typed into search boxes is maintained in frontend state before being sent to the backend.
+
+## 3. Key Takeaway
+
+The backend is responsible for **authentication, workflow data, tool definitions, workflow updates, and pipeline execution**.
+
+The frontend is responsible for **UI interactions, canvas manipulation, navigation, and temporary interface state**.
