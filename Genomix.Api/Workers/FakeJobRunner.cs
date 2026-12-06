@@ -18,6 +18,7 @@ public sealed class FakeJobRunner : IJobRunner
         Job job,
         CancellationToken cancellationToken)
     {
+        // just wait 2 seconds and then mark as finished
         await Task.Delay(TimeSpan.FromSeconds(2), cancellationToken);
         return new JobRunResult("fake-container-" + job.JobID, 0);
     }

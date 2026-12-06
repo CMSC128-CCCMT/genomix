@@ -38,7 +38,7 @@ namespace Genomix.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid>("ProducerID")
+                    b.Property<Guid?>("ProducerID")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ServerPath")
@@ -63,15 +63,14 @@ namespace Genomix.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("CommandBody")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("ContainerID")
                         .IsRequired()
                         .HasMaxLength(255)
                         .HasColumnType("TEXT");
-
-                    b.Property<string>("CommandBody")
-                        .IsRequired()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValueSql("'[]'");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
@@ -228,8 +227,7 @@ namespace Genomix.Infrastructure.Migrations
                     b.HasOne("Genomix.Core.Entities.Job", "Producer")
                         .WithMany("ProducedFiles")
                         .HasForeignKey("ProducerID")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Producer");
                 });
