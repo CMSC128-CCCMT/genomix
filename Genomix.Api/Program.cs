@@ -25,23 +25,61 @@ builder.Services.AddHostedService<JobWorker>();
 
 
 var app = builder.Build();
+
+
+// Database deletion flag triggered by the utility script {y}
+var resetDevelopmentDatabase = args.Contains("--reset-dev-database", StringComparer.Ordinal);
+
+// --reset-dev-data fails in actual deployment environment
+if (resetDevelopmentDatabase && !app.Environment.IsDevelopment())
+{
+    throw new InvalidOperationException(
+        "The database reset command is only available in the Development environment."
+    );
+}
+
+if (resetDevelopmentDatabase)
+{
+    await using var scope = app.Services.CreateAsyncScope();
+    var db = scope.ServiceProvider.GetRequiredService<GenomixDbContext>();
+    var dataSource = db.Database.GetDbConnection().DataSource;
+    var databasePath = dataSource == ":memory:" || Path.IsPathRooted(dataSource)
+        ? dataSource
+        : Path.GetFullPath(dataSource);
+
+    Console.WriteLine($"Database to reset: {databasePath}");
+    Console.Write("Type RESET to delete this database: ");
+    if (Console.ReadLine() != "RESET")
+    {
+        Console.WriteLine("Database reset cancelled.");
+        return;
+    }
+
+    await db.Database.EnsureDeletedAsync();
+}
+
+
+// automatically migrate the database
 await app.Services.MigrateDatabaseAsync();
 
+// map the API endpoints
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
-/*
-uncomment this and restart backend to seed dummy tool/user:
-*/
-
+// seed sample user/tool data
 if (app.Environment.IsDevelopment())
 {
     CancellationToken cancellationToken = default;
     await UserToolSeeder.SeedAsync(app.Services, cancellationToken);
 }
 
+if (resetDevelopmentDatabase)
+{
+    Console.WriteLine("Database recreated and development user/tool seeded.");
+    return;
+}
 
 app.UseHttpsRedirection();
 app.MapResourceEndpoints();
