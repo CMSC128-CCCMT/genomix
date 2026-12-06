@@ -17,7 +17,7 @@ public class Job
 
 	// properties
 	public Dictionary<string, object> Parameters { get; set; }
-	public string[] CommandBody { get; set; }
+	public string CommandBody { get; set; }
 	public DateTime CreatedAt { get; set; }
 	public DateTime? StartedAt { get; set; }
 	public DateTime? FinishedAt { get; set; }
@@ -38,7 +38,7 @@ public class Job
 		Guid requesterID,
 		Guid toolID,
 		Dictionary<string, object> parameters,
-		string[] commandBody,
+		string commandBody,
 		DateTime createdAt,
 		DateTime? startedAt,
 		DateTime? finishedAt,

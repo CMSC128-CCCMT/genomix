@@ -81,24 +81,7 @@ public sealed class DockerJobRunner : IJobRunner
 		asynchronously create a container using the image as the
 		blueprint as intended
 		*/
-		string[] fullCommandArray = ["sh", "-c", job.CommandBody[0], "-o", "/out"];
-
-		// var container = await dockerClient.Containers.CreateContainerAsync(
-		// 	new CreateContainerParameters
-		// 	{
-		// 		Image = imageReference,
-		// 		Cmd = fullCommandArray,
-		// 		AttachStdout = true,
-		// 		AttachStderr = true,
-		// 		Tty = false,
-		// 		HostConfig = new HostConfig
-		// 		{
-		// 			AutoRemove = false
-		// 		},
-		// 		Name = $"genomix-job-{job.JobID:N}"
-		// 	},
-		// 	cancellationToken
-		// );
+		string[] fullCommandArray = ["sh", "-c", job.CommandBody, "-o", "/out"];
 
 		var hostInputDir = @"C:\dev\Genomix\TestData"; 
 		var hostOutDir   = Path.GetFullPath(Path.Combine("jobs", job.JobID.ToString()));
@@ -113,7 +96,6 @@ public sealed class DockerJobRunner : IJobRunner
 				AttachStderr = true,
 				Tty = false,
 				Name = $"genomix-job-{job.JobID:N}",
-				// Cmd = new List<string> { "fastqc", "/data/sample.fastq", "-o", "/out" },
 				HostConfig = new HostConfig
 				{
 					Binds = new List<string>
