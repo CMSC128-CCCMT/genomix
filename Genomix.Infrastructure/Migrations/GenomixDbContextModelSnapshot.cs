@@ -38,7 +38,7 @@ namespace Genomix.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid>("ProducerID")
+                    b.Property<Guid?>("ProducerID")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ServerPath")
@@ -63,9 +63,14 @@ namespace Genomix.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("ContainerID")
+                    b.Property<string>("CommandBody")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContainerID")
+                        .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("TEXT");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
@@ -76,7 +81,7 @@ namespace Genomix.Infrastructure.Migrations
                     b.Property<int>("ExitCode")
                         .HasColumnType("INTEGER");
 
-                    b.Property<DateTime>("FinishedAt")
+                    b.Property<DateTime?>("FinishedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Parameters")
@@ -86,7 +91,7 @@ namespace Genomix.Infrastructure.Migrations
                     b.Property<Guid>("RequesterID")
                         .HasColumnType("TEXT");
 
-                    b.Property<DateTime>("StartedAt")
+                    b.Property<DateTime?>("StartedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Status")
@@ -215,13 +220,6 @@ namespace Genomix.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("UserAccounts");
-
-                    b.HasData(
-                        new
-                        {
-                            UserID = new Guid("3f2504e0-4f89-41d3-9a0c-0305e82c3301"),
-                            Username = "admin"
-                        });
                 });
 
             modelBuilder.Entity("Genomix.Core.Entities.FileRecord", b =>
@@ -229,8 +227,7 @@ namespace Genomix.Infrastructure.Migrations
                     b.HasOne("Genomix.Core.Entities.Job", "Producer")
                         .WithMany("ProducedFiles")
                         .HasForeignKey("ProducerID")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Producer");
                 });

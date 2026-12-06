@@ -5,6 +5,7 @@ public enum JobStatus
 	QUEUED,
 	RUNNING,
 	FINISHED,
+	FAILED
 }
 
 public class Job
@@ -16,11 +17,12 @@ public class Job
 
 	// properties
 	public Dictionary<string, object> Parameters { get; set; }
+	public string CommandBody { get; set; }
 	public DateTime CreatedAt { get; set; }
-	public DateTime StartedAt { get; set; }
-	public DateTime FinishedAt { get; set; }
+	public DateTime? StartedAt { get; set; }
+	public DateTime? FinishedAt { get; set; }
 	public JobStatus Status { get; set; }
-	public int ContainerID { get; set; }
+	public string ContainerID { get; set; }
 	public int ExitCode { get; set; }
 	public string? ErrorMessage { get; set; }
 
@@ -36,11 +38,12 @@ public class Job
 		Guid requesterID,
 		Guid toolID,
 		Dictionary<string, object> parameters,
+		string commandBody,
 		DateTime createdAt,
-		DateTime startedAt,
-		DateTime finishedAt,
+		DateTime? startedAt,
+		DateTime? finishedAt,
 		JobStatus status,
-		int containerID,
+		string containerID,
 		int exitCode,
 		string? errorMessage		
 	)
@@ -49,6 +52,7 @@ public class Job
 		RequesterID = requesterID;
 		ToolID = toolID;
 		Parameters = parameters;
+		CommandBody = commandBody;
 		CreatedAt = createdAt;
 		StartedAt = startedAt;
 		FinishedAt = finishedAt;

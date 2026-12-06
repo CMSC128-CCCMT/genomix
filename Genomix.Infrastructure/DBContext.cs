@@ -1,8 +1,16 @@
 using System.Text.Json;
 using Genomix.Core.Entities;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace Genomix.Infrastructure;
+
+// Class: DBContext.cs {white}
+/*
+Configures the EF Core relationships and SQLite persistence. The 
+project also has migrations for the schema.
+*/
+
 
 public class GenomixDbContext : DbContext
 {
@@ -35,13 +43,25 @@ public class GenomixDbContext : DbContext
                 .HasConversion<string>()
                 .IsRequired();
 
-            e.Property(x => x.Parameters)
+            var parameters = e.Property(x => x.Parameters)
                 .HasColumnType("TEXT")
                 .HasConversion(
                     v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
                     v => JsonSerializer.Deserialize<Dictionary<string, object>>(
                         v, (JsonSerializerOptions?)null)!
                 );
+            parameters.Metadata.SetValueComparer(new ValueComparer<Dictionary<string, object>>(
+                (left, right) =>
+                    JsonSerializer.Serialize(left, (JsonSerializerOptions?)null) ==
+                    JsonSerializer.Serialize(right, (JsonSerializerOptions?)null),
+                value => JsonSerializer.Serialize(value, (JsonSerializerOptions?)null).GetHashCode(),
+                value => JsonSerializer.Deserialize<Dictionary<string, object>>(
+                    JsonSerializer.Serialize(value, (JsonSerializerOptions?)null),
+                    (JsonSerializerOptions?)null)!
+            ));
+
+            e.Property(x => x.CommandBody)
+                .IsRequired();
 
             e.Property(x => x.CreatedAt)
                 .IsRequired();

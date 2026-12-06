@@ -1,0 +1,55 @@
+### run the backend
+usage notes:
+- removing --launch-profile http also works but adding it can prevent some issues if your machine automatically launches with HTTPS
+
+command:
+dotnet run --project ./Genomix.Api --launch-profile http
+
+--------------------------------------------------------------------------------
+### (powershell) temporarily allow scripts to bypass security
+command:
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+
+--------------------------------------------------------------------------------
+### (powershell) reset the database
+usage notes:
+- if powershell runs into security clearance issues run the command to temporarily allow scripts to bypass security first
+
+command:
+.\scripts\reset-dev-database.ps1
+
+--------------------------------------------------------------------------------
+### (powershell) run a Docker Job using the seeded tools 
+usage notes:
+- make sure the backend is running first!!
+- requesterID and toolID are the automatically seeded user and tool when you run the backend
+- in `arguments = @("fastqc sample.fastq")` you can change fastqc sample.fastq to any CLI command usable in the tool's Docker container, and the endpoint will run it; the auto-seeded tool is biocontainers/fastqc
+- when doing "fastqc sample.fastq", the backend implicitly tells the Docker client to look in the folder C:/dev/Genomix/TestData (or whatever ill change the default input folder to be) for the file sample.fastq and runs it, this can be repeated for all tools
+- to check results, you can check "http://localhost:5222/api/jobs" for the Job status and output, and if the status successfully gets to FINISHED the output file should appear in C:/dev/Genomix/TestData, named sample.html and a zip
+
+command:
+$body = @{
+>>   requesterID = "11111111-1111-1111-1111-111111111111"
+>>   toolID = "22222222-2222-2222-2222-222222222225"
+>>   arguments = @("fastqc sample.fastq")
+>>   parameters = @{}
+>> } | ConvertTo-Json
+
+...then
+
+Invoke-RestMethod ` 
+>>   -Method Post `
+>>   -Uri "http://localhost:5222/api/jobs" `
+>>   -ContentType "application/json" `
+>>   -Body $body
+
+--------------------------------------------------------------------------------
+### check if a migration is necessary
+command:
+dotnet ef migrations has-pending-model-changes --project Genomix.Infrastructure/Genomix.Infrastructure.csproj --startup-project Genomix.Api/Genomix.Api.csproj --context GenomixDbContext --configuration Release
+
+--------------------------------------------------------------------------------
+### add a new migration (new migrations are automatically applied by Program.cs)
+command:
+dotnet ef migrations add {{migration_name}} --project Genomix.Infrastructure/Genomix.Infrastructure.csproj --startup-project Genomix.Api/Genomix.Api.csproj --context GenomixDbContext --configuration Release
+
