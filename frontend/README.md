@@ -484,6 +484,106 @@ The C# entities and the dbdiagram `.sql` file don't fully agree yet. Items to re
 |-- README.md
 
 
+# App Structure with frontend + API backend as of Dec 6 2026 9:53 pm
+|-- .gitattributes
+|-- .gitignore
+|-- .vscode
+  |-- settings.json
+|-- backend_commands.txt
+|-- dotnet-tools.json
+|-- frontend
+  |-- .gitignore
+  |-- eslint.config.js
+  |-- index.html
+  |-- package.json
+  |-- package-lock.json
+  |-- public
+    |-- favicon.svg
+    |-- icons.svg
+  |-- README.md
+  |-- src
+    |-- api
+      |-- client.ts
+    |-- App.tsx
+    |-- auth
+      |-- AuthProvider.tsx
+      |-- context.ts
+      |-- RequireAuth.tsx
+      |-- useAuth.ts
+    |-- components
+      |-- Sidebar
+        |-- Sidebar.tsx
+      |-- SidePanel
+        |-- SidePanel.tsx
+    |-- features
+      |-- search
+        |-- SearchPanel.tsx
+      |-- workflows
+        |-- components
+          |-- WorkflowListPanel.tsx
+    |-- index.css
+    |-- layouts
+      |-- AppShell.tsx
+    |-- main.tsx
+    |-- pages
+      |-- HomePage.tsx
+      |-- LoginPage.tsx
+      |-- workflows
+        |-- WorkflowsIndexPage.tsx
+  |-- tsconfig.app.json
+  |-- tsconfig.json
+  |-- tsconfig.node.json
+  |-- vite.config.ts
+|-- Genomix.Api
+  |-- appsettings.Development.json
+  |-- appsettings.json
+  |-- Endpoints
+    |-- AuthEndpoints.cs
+    |-- FileEndpoints.cs
+    |-- JobEndpoints.cs
+    |-- ResourceEndpoints.cs
+    |-- ToolEndpoints.cs
+    |-- UserEndpoints.cs
+  |-- Genomix.Api.csproj
+  |-- Genomix.Api.http
+  |-- Program.cs
+  |-- Properties
+    |-- launchSettings.json
+  |-- Seeding
+    |-- UserToolSeeder.cs
+  |-- Workers
+    |-- DockerJobRunner.cs
+    |-- FakeJobRunner.cs
+    |-- IJobRunner.cs
+    |-- JobWorker.cs
+|-- Genomix.Core
+  |-- Class1.cs
+  |-- FileRecord.cs
+  |-- Genomix.Core.csproj
+  |-- Job.cs
+  |-- JobInput.cs
+  |-- JobOutput.cs
+  |-- Tool.cs
+  |-- UserAccount.cs
+|-- Genomix.Infrastructure
+  |-- Class1.cs
+  |-- DBContext.cs
+  |-- DBExtensions.cs
+  |-- Genomix.Infrastructure.csproj
+  |-- Migrations
+    |-- 20261206110834_InitialCreate.cs
+    |-- 20261206110834_InitialCreate.Designer.cs
+    |-- GenomixDbContextModelSnapshot.cs
+|-- Genomix.slnx
+|-- Genomix.Tests
+  |-- Genomix.Tests.csproj
+  |-- UnitTest1.cs
+|-- global.json
+|-- README.md
+|-- scripts
+  |-- reset-dev-database.ps1
+
+
 # Genomix Frontend: Structure & Workflow Saving
 
 ## 1. App flow
