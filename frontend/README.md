@@ -390,6 +390,98 @@ The C# entities and the dbdiagram `.sql` file don't fully agree yet. Items to re
 |-- global.json
 |-- README.md
 
+# App Structure with frontend + API backend as of Dec 6 2026 3:17 pm
+|-- .gitattributes
+|-- .gitignore
+|-- dotnet-tools.json
+|-- frontend
+  |-- .gitignore
+  |-- eslint.config.js
+  |-- index.html
+  |-- package.json
+  |-- package-lock.json
+  |-- public
+    |-- favicon.svg
+    |-- icons.svg
+  |-- README.md
+  |-- src
+    |-- api
+      |-- client.ts
+    |-- App.tsx
+    |-- auth
+      |-- AuthProvider.tsx
+      |-- context.ts
+      |-- RequireAuth.tsx
+      |-- useAuth.ts
+    |-- components
+      |-- Sidebar
+        |-- Sidebar.tsx
+      |-- SidePanel
+        |-- SidePanel.tsx
+    |-- features
+      |-- search
+        |-- SearchPanel.tsx
+      |-- workflows
+        |-- components
+          |-- WorkflowListPanel.tsx
+    |-- index.css
+    |-- layouts
+      |-- AppShell.tsx
+    |-- main.tsx
+    |-- pages
+      |-- HomePage.tsx
+      |-- LoginPage.tsx
+      |-- workflows
+        |-- WorkflowsIndexPage.tsx
+  |-- tsconfig.app.json
+  |-- tsconfig.json
+  |-- tsconfig.node.json
+  |-- vite.config.ts
+|-- Genomix.Api
+  |-- appsettings.Development.json
+  |-- appsettings.json
+  |-- Endpoints
+    |-- AuthEndpoints.cs
+  |-- Genomix.Api.csproj
+  |-- Genomix.Api.http
+  |-- Program.cs
+  |-- Properties
+    |-- launchSettings.json
+|-- Genomix.Core
+  |-- Class1.cs
+  |-- FileRecord.cs
+  |-- Genomix.Core.csproj
+  |-- Job.cs
+  |-- JobInput.cs
+  |-- JobOutput.cs
+  |-- Tool.cs
+  |-- UserAccount.cs
+|-- Genomix.Infrastructure
+  |-- Class1.cs
+  |-- DBContext.cs
+  |-- Genomix.Infrastructure.csproj
+  |-- Migrations
+    |-- 20261104072436_InitialCreate.cs
+    |-- 20261104072436_InitialCreate.Designer.cs
+    |-- 20261104091714_AddUser.cs
+    |-- 20261104091714_AddUser.Designer.cs
+    |-- 20261121075426_AddToolTable.cs
+    |-- 20261121075426_AddToolTable.Designer.cs
+    |-- 20261121140311_AddJobOutputTable.cs
+    |-- 20261121140311_AddJobOutputTable.Designer.cs
+    |-- 20261121174106_UpdateJobTable.cs
+    |-- 20261121174106_UpdateJobTable.Designer.cs
+    |-- 20261121181135_UpdateFileRecordTable.cs
+    |-- 20261121181135_UpdateFileRecordTable.Designer.cs
+    |-- 20261205175447_SeedAdminAccount.cs
+    |-- 20261205175447_SeedAdminAccount.Designer.cs
+    |-- GenomixDbContextModelSnapshot.cs
+|-- Genomix.slnx
+|-- Genomix.Tests
+  |-- Genomix.Tests.csproj
+  |-- UnitTest1.cs
+|-- global.json
+|-- README.md
 
 
 # Genomix Frontend: Structure & Workflow Saving
@@ -820,3 +912,14 @@ Rules:
 - `Program.cs` and `DBContext.cs` both define the `admin` user: a manual row in the database and a `HasData(...)` seed. Pick one before the next migration, or the seed will fail on the unique `Username` index.
 - `app.UseHttpsRedirection()` only runs outside development, so it cannot break the browser's CORS check.
 - `Program.cs` pins the database to `Genomix.Api/genomix.db` so it does not depend on the folder the command runs from.
+
+
+
+
+
+
+
+
+
+
+# Update 
