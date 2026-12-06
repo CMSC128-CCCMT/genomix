@@ -922,4 +922,72 @@ Rules:
 
 
 
-# Update 
+## Merge conflict resolution: login frontend + job runner (December 2026)
+
+### What conflicted
+Merging the login/auth branch (HEAD) with the job runner branch (`62eed2f`) caused conflicts in `Program.cs` and `GenomixDbContextModelSnapshot.cs`. Both branches had also generated their own migrations, and the combined chain was inconsistent.
+
+### 1. Program.cs
+
+**Service registration:** keep both sides.
+- From HEAD: the `dbPath` pinning, so the DB lives in the API project folder.
+- From the job runner branch: `IJobRunner`/`DockerJobRunner` and `JobWorker`.
+
+```csharp
+builder.Services.AddDbContext<GenomixDbContext>(options =>
+    options.UseSqlite(
+        builder.Configuration.GetConnectionString("Genomix") ?? $"Data Source={dbPath}",
+        sqlite => sqlite.MigrationsAssembly("Genomix.Infrastructure")
+    )
+);
+builder.Services.AddSingleton<IJobRunner, DockerJobRunner>();
+builder.Services.AddHostedService<JobWorker>();
+```
+
+**Middleware and endpoints:** keep both sides, but drop the incoming unconditional `app.UseHttpsRedirection();`. HEAD already calls it only outside Development so it doesn't break the browser's CORS check.
+
+```csharp
+app.UseCors("frontend");
+
+// seed sample user/tool data (Development only) + reset-flag early exit
+...
+app.MapResourceEndpoints();
+app.MapAuthEndpoints();
+```
+
+### 2. GenomixDbContextModelSnapshot.cs
+The conflict was on the `ProducedFiles` relationship. Keep the version **without** `.IsRequired()`, because `ProducerID` is `Guid?` and `GenomixDbContext` doesn't mark the relationship as required.
+
+### 3. Migrations: squashed into one
+After resolving the conflicts, the app threw `PendingModelChangesWarning`. Applying the migrations to a fresh DB then failed:
+- `SeedAdminAccount` rebuilt `Jobs` from an outdated snapshot, which silently dropped `CommandBody` and reverted other column changes.
+- `AlignJobDatabaseDefaults` then failed with `no such column "CommandBody"`.
+- Several rebuilds referenced the old singular table names (`Tool`, `UserAccount`).
+
+The two branches generated migrations from different snapshots, so the chain was inconsistent. **Fix: all old migrations were deleted and replaced with a single `InitialCreate` generated from the merged model.**
+
+Steps used:
+1. Stop the backend.
+2. Delete everything in `Genomix.Infrastructure/Migrations` (including the snapshot).
+3. Delete `genomix.db`, `genomix.db-wal` and `genomix.db-shm`.
+4. `dotnet ef migrations add InitialCreate -p Genomix.Infrastructure -s Genomix.Api`
+5. `.\scripts\reset-dev-database.ps1`
+6. Verify with `dotnet ef migrations has-pending-model-changes ...` (see commands above).
+
+### ⚠️ Action required for everyone after pulling this
+The migration history was rewritten. Your local `genomix.db` is now incompatible.
+
+1. Stop the backend.
+2. Pull/merge this branch.
+3. Run `.\scripts\reset-dev-database.ps1` and type `RESET`.
+
+**If you have your own unpushed migrations or model changes:**
+1. Before merging, delete only the migration files you created (not the ones from this branch).
+2. Merge. If the snapshot conflicts, take the version from this branch.
+3. Run `dotnet ef migrations add <YourMigrationName> ...` so it's generated against the new snapshot.
+4. Reset your DB as above.
+
+### Preventing this in the future
+- After merging a branch that touched migrations, run `dotnet build` and the reset script before pushing.
+- If two branches both add migrations, the second person to merge should delete their migration and regenerate it after merging.
+- Never resolve conflicts in the snapshot by guessing. Regenerate if unsure.
