@@ -1,5 +1,6 @@
 using Genomix.Core.Entities;
 using Genomix.Infrastructure;
+using Genomix.Api.Workers;
 using Microsoft.EntityFrameworkCore;
 
 namespace Genomix.Api.Endpoints;
@@ -9,6 +10,42 @@ internal static class ToolEndpoints
 	internal static IEndpointRouteBuilder MapToolEndpoints(this IEndpointRouteBuilder app)
 	{
 		var tools = app.MapGroup("/api/tools").WithTags("Tools");
+
+		tools.MapPost("", async (
+			CreateToolRequest request,
+			GenomixDbContext db,
+			ToolInstallQueue installQueue,
+			CancellationToken cancellationToken) =>
+		{
+			var name = request.Name?.Trim();
+			var imageReference = request.ImageReference?.Trim();
+			if (string.IsNullOrWhiteSpace(name) || name.Length > 200 ||
+				string.IsNullOrWhiteSpace(imageReference) || imageReference.Length > 500)
+			{
+				return Results.BadRequest(new { message = "Name (up to 200 characters) and image reference (up to 500 characters) are required." });
+			}
+
+			var tool = new Tool(
+				Guid.NewGuid(),
+				name,
+				request.Description?.Trim() ?? string.Empty,
+				string.Empty,
+				imageReference,
+				InstallStatus.INSTALLING,
+				DateTime.UtcNow);
+
+			db.Tool.Add(tool);
+			await db.SaveChangesAsync(cancellationToken);
+			installQueue.Enqueue(tool.ToolID);
+
+			return Results.Accepted($"/api/tools/{tool.ToolID}", new
+			{
+				tool.ToolID,
+				tool.Name,
+				tool.ImageReference,
+				tool.Status
+			});
+		}).WithName("InstallTool");
 		
 		/*
 		--->> GET endpoint at /api/tools/ {v}
@@ -57,6 +94,8 @@ internal static class ToolEndpoints
 		return app;
 	}
 }
+
+public sealed record CreateToolRequest(string Name, string ImageReference, string? Description);
 
 public sealed record ToolSummary(
 	Guid ToolID,

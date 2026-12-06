@@ -22,6 +22,8 @@ builder.Services.AddDbContext<GenomixDbContext>(options =>
 );
 builder.Services.AddSingleton<IJobRunner, DockerJobRunner>();
 builder.Services.AddHostedService<JobWorker>();
+builder.Services.AddSingleton<ToolInstallQueue>();
+builder.Services.AddHostedService<ToolInstallWorker>();
 
 
 var app = builder.Build();
