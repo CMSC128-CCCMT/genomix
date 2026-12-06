@@ -1091,3 +1091,178 @@ The migration history was rewritten. Your local `genomix.db` is now incompatible
 - After merging a branch that touched migrations, run `dotnet build` and the reset script before pushing.
 - If two branches both add migrations, the second person to merge should delete their migration and regenerate it after merging.
 - Never resolve conflicts in the snapshot by guessing. Regenerate if unsure.
+
+
+
+# Workflow Editor (frontend only, mocked data)
+
+Status as of Dec 7 2026. The editor works entirely in the browser: tools are dummy data, save is `localStorage`, and "Run Pipeline" is fake. No backend calls are made.
+
+## 1. What it does
+
+- **Workspace:** a React Flow canvas (`@xyflow/react`). Nodes are dragged in from the Tools panel on the right.
+- **Node types:**
+  - **Input** nodes supply a dataset. They have one output port and a settings button.
+  - **Tool** nodes have 1+ input ports and 1+ output ports. Each output has a checkbox that decides whether it is returned after a run.
+- **Input node settings** (⚙ opens a pop-up in the top-right of the workspace):
+  - Label, accepted formats and step annotation.
+  - Formats are listed in increasing alphabetical order, and hovering one shows "This is {ext}".
+  - A custom extension field is included, but it is temporary and will be removed later.
+  - An unconfigured Input node accepts any format.
+- **Connection rules.** An invalid connection is not created, and a small red message explains why.
+  - A source format list and a port's accepted list must share at least one format. Either side being empty (any) always matches.
+  - An input port accepts only one connection. An output can feed many.
+  - A node cannot connect to itself, and loops are rejected.
+  - If an Input node's formats change later, connections that no longer match are removed.
+- **Left side:**
+  - **Input files:** every Input node on the canvas gets a slot (drag-drop or click to browse). A file whose extension is not allowed by that node is rejected.
+  - **Output files:** filled after a run, with a download button per file.
+- **Fake run:** checks that each Input node has a file, each tool input is connected, and at least one output is ticked. It then creates one placeholder file per ticked output, named `{step}_{tool}_{port}.{format}`.
+- **Save (mock):** the graph is stored as JSON in `localStorage` under `genomix.mock.workflow.{id}`. A `*` next to the name means unsaved changes, and the browser warns before leaving the page.
+
+## 2. Setup
+
+```bash
+cd frontend
+npm i @xyflow/react
+npm run dev
+```
+
+Entry points: the `+` and **Edit** buttons in `WorkflowListPanel`, or the **Edit** button on the cards in `WorkflowsIndexPage`. Both navigate to `/workflows/:workflowId`. A new workflow uses a fresh `crypto.randomUUID()` id.
+
+## 3. Files (`frontend/src`)
+
+| File | Role |
+|---|---|
+| `App.tsx` | Adds route `/workflows/:workflowId` inside the `AppShell` layout |
+| `layouts/AppShell.tsx` | Adds the `main--flush` class to `<main>` on editor URLs (no padding, no page scroll) |
+| `index.css` | `.main--flush { padding: 0; overflow: hidden; }` |
+| `features/workflows/components/WorkflowListPanel.tsx` | `+` creates a workflow, Edit opens one |
+| `pages/workflows/WorkflowsIndexPage.tsx` | Card Edit button opens one |
+| `pages/workflows/WorkflowEditorPage.tsx` | **State owner.** Holds nodes, edges, files, outputs and toast; handles connect validation, save and run; lays out the 3 columns |
+| `features/workflows/editor/EditorCanvas.tsx` | React Flow canvas, drop handling, settings pop-up, toast |
+| `features/workflows/editor/nodes/InputDatasetNode.tsx` | Input node UI |
+| `features/workflows/editor/nodes/ToolNode.tsx` | Tool node UI (ports come from the tool definition) |
+| `features/workflows/editor/InputSettingsPopup.tsx` | Settings pop-up for Input nodes |
+| `features/workflows/editor/FilesPanel.tsx` | Left side: input slots and output list |
+| `features/workflows/editor/ToolkitPanel.tsx` | Right side: searchable, collapsible tool list (draggable items) |
+| `features/workflows/editor/RunPanel.tsx` | Run directory name and the Run Pipeline button |
+| `features/workflows/editor/EditorContext.ts` | Lets nodes call `openSettings`, `removeNode`, `toggleOutput` |
+| `features/workflows/editor/types.ts` | `ToolDef`, node data types, drag payload, `OutputFile` |
+| `features/workflows/editor/formats.ts` | Format list, sorting, matching and compatibility helpers |
+| `features/workflows/editor/dummyTools.ts` | Dummy tools and `getTool()` (replace with `GET /tools`) |
+| `features/workflows/editor/mockStore.ts` | `serialize`, `loadWorkflow`, `saveWorkflow` (localStorage) |
+| `features/workflows/editor/editor.css` | All editor styles (every class is prefixed `wf-`) |
+
+## 4. Map: how the editor page works
+
+```mermaid
+flowchart TD
+    subgraph ENTRY["Entry points"]
+        wlp["WorkflowListPanel.tsx<br/>+ and Edit"]
+        wip["WorkflowsIndexPage.tsx<br/>card Edit"]
+    end
+
+    wlp -- "navigate /workflows/:id" --> app
+    wip -- "navigate /workflows/:id" --> app
+    app["App.tsx<br/>route /workflows/:workflowId"] --> shell["AppShell.tsx<br/>Outlet, main--flush"]
+    shell --> page["WorkflowEditorPage.tsx<br/>owns all editor state"]
+
+    subgraph LEFT["Left column"]
+        files["FilesPanel.tsx<br/>input slots + outputs"]
+    end
+    subgraph CENTER["Center column"]
+        canvas["EditorCanvas.tsx<br/>React Flow + drop"]
+        inode["InputDatasetNode.tsx"]
+        tnode["ToolNode.tsx"]
+        popup["InputSettingsPopup.tsx"]
+    end
+    subgraph RIGHT["Right column"]
+        toolkit["ToolkitPanel.tsx<br/>draggable tools"]
+        run["RunPanel.tsx<br/>run dir + Run"]
+    end
+
+    page --> files
+    page --> canvas
+    page --> toolkit
+    page --> run
+    canvas --> inode
+    canvas --> tnode
+    canvas --> popup
+
+    toolkit -. "drag and drop payload" .-> canvas
+
+    subgraph SHARED["Shared editor modules"]
+        ctx["EditorContext.ts<br/>openSettings, removeNode, toggleOutput"]
+        types["types.ts"]
+        formats["formats.ts"]
+        dummy["dummyTools.ts<br/>later GET /tools"]
+        store["mockStore.ts"]
+    end
+
+    page -- "provides actions" --> ctx
+    inode --> ctx
+    tnode --> ctx
+    page --> formats
+    page --> dummy
+    page --> store
+    tnode --> dummy
+    toolkit --> dummy
+    files --> formats
+    popup --> formats
+    store --> ls[("localStorage<br/>JSON")]
+```
+
+Flow summary:
+1. Drag a tool from `ToolkitPanel` onto the canvas. `EditorCanvas` converts the drop position and calls `addNode` in the page.
+2. All state lives in `WorkflowEditorPage`. Child components get props or call the actions from `EditorContext`.
+3. Adding an Input node makes `FilesPanel` show a new slot for it.
+4. **Save** serializes the state with `mockStore.serialize` (UI-only fields stripped) and writes JSON to `localStorage`.
+5. **Run** validates the graph and writes placeholder files into the Output list.
+
+### Connection check (`onConnect` in `WorkflowEditorPage.tsx`)
+
+```mermaid
+flowchart TD
+    A["User connects two ports"] --> B{"Same node?"}
+    B -- yes --> X["Toast error, no edge"]
+    B -- no --> C{"Target port already connected?"}
+    C -- yes --> X
+    C -- no --> D{"Formats share at least one?<br/>empty = any"}
+    D -- no --> X
+    D -- yes --> E{"Would create a loop?"}
+    E -- yes --> X
+    E -- no --> F["Edge added"]
+```
+
+## 5. Data shapes
+
+Node data (saved in the graph JSON):
+
+```ts
+// Input node
+{ step: number, label: string, formats: string[], annotation: string }   // formats [] = any
+// Tool node
+{ step: number, toolId: string, checkedOutputs: string[] }               // port ids ticked
+```
+
+Tool definition (the dummy shape; ports are NOT saved on the node):
+
+```ts
+{ toolID, name, category, version, description,
+  inputs:  [{ id, label, formats: string[] }],
+  outputs: [{ id, label, formats: string[] }] }
+```
+
+Edges reference `source` / `sourceHandle` / `target` / `targetHandle`, where a handle is the port `id`. An Input node's output handle id is `"output"`.
+
+## 6. TODO / next steps
+
+- Replace `dummyTools.ts` with `GET /tools`.
+  - The `Tool` entity currently has only `Name`, `Description`, `ImageReference`, `ImageDigest` and `Status`.
+  - Category, version and the input/output port lists must be added (or stored as JSON) before the tool panel can be built from the database.
+- Replace `mockStore.ts` with the `Workflows` table and the endpoints in section 4 of the frontend doc (`GET/POST/PUT/PATCH/DELETE /workflows`). Add the backend validation described there.
+- Replace the fake run with `POST /workflows/{id}/run`, and upload input files to the backend instead of keeping `File` objects in memory.
+- Remove the custom extension field from `InputSettingsPopup.tsx`.
+- Add settings (parameters) for tool nodes; only Input nodes have a settings pop-up for now.
+- The list panel and cards still use static samples (`workflow-1`, `workflow-2`). Move them to one shared hook that calls `GET /workflows`.

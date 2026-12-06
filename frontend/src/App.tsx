@@ -5,6 +5,7 @@ import AppShell from './layouts/AppShell'
 import LoginPage from './pages/LoginPage'
 import HomePage from './pages/HomePage'
 import WorkflowsIndexPage from './pages/workflows/WorkflowsIndexPage'
+import WorkflowEditorPage from './pages/workflows/WorkflowEditorPage'
 
 export default function App() {
   return (
@@ -18,6 +19,7 @@ export default function App() {
           <Route element={<AppShell />}>
             <Route path="/" element={<HomePage />} />
             <Route path="/workflows" element={<WorkflowsIndexPage />} />
+            <Route path="/workflows/:workflowId" element={<WorkflowEditorPage />} />
           </Route>
         </Route>
 
