@@ -45,7 +45,7 @@ namespace Genomix.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("Size")
+                    b.Property<long>("Size")
                         .HasColumnType("INTEGER");
 
                     b.Property<Guid?>("UploaderID")
@@ -205,6 +205,42 @@ namespace Genomix.Infrastructure.Migrations
                     b.HasIndex("Status");
 
                     b.ToTable("Tool");
+                });
+
+            modelBuilder.Entity("Genomix.Core.Entities.UploadSession", b =>
+                {
+                    b.Property<Guid>("UploadID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ChunkCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ChunkSize")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ExpiredAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("FileSize")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("OriginalFileName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("UploaderID")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("UploadID");
+
+                    b.ToTable("UploadSession");
                 });
 
             modelBuilder.Entity("Genomix.Core.Entities.UserAccount", b =>

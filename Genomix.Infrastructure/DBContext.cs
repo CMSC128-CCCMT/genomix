@@ -125,5 +125,10 @@ public class GenomixDbContext : DbContext
             e.HasKey(x => x.JobOutputID);
             e.Property(x => x.OutputName).IsRequired().HasMaxLength(255);
         });
+
+        b.Entity<UploadSession>(e =>
+        {
+            e.HasKey(x => x.UploadID);
+        });
     }
 }

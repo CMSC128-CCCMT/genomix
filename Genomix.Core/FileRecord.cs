@@ -13,7 +13,7 @@ public class FileRecord
 	public string ServerPath { get; set; }
 	public DateTime CreatedAt { get; set; }
 	public string Format { get; set; }
-	public int Size { get; set; }
+	public long Size { get; set; }
 	public int Checksum { get; set; }
 
 	public Job Producer { get; set; } = null!;
@@ -29,7 +29,7 @@ public class FileRecord
 		string serverPath,
 		DateTime createdAt,
 		string format,
-		int size,
+		long size,
 		int checksum
 	)
 	{
