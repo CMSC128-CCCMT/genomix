@@ -48,6 +48,9 @@ namespace Genomix.Infrastructure.Migrations
                     b.Property<int>("Size")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("UploaderID")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("FileID");
 
                     b.HasIndex("Checksum");
