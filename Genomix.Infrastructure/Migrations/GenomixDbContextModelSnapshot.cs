@@ -38,7 +38,7 @@ namespace Genomix.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid>("ProducerID")
+                    b.Property<Guid?>("ProducerID")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ServerPath")
@@ -227,8 +227,7 @@ namespace Genomix.Infrastructure.Migrations
                     b.HasOne("Genomix.Core.Entities.Job", "Producer")
                         .WithMany("ProducedFiles")
                         .HasForeignKey("ProducerID")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("Producer");
                 });

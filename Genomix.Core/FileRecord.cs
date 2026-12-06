@@ -5,7 +5,7 @@ public class FileRecord
 {
 	// primary and foreign keys
 	public Guid FileID { get; set; }
-	public Guid ProducerID { get; set; }
+	public Guid? ProducerID { get; set; }
 
 	// properties
 	public string OriginalFileName { get; set; }
@@ -22,7 +22,7 @@ public class FileRecord
 
 	public FileRecord(	
 		Guid fileID,
-		Guid producerID,
+		Guid? producerID,
 		string originalFileName,
 		string serverPath,
 		DateTime createdAt,

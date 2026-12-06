@@ -59,7 +59,7 @@ internal static class FileEndpoints
 
 public sealed record FileSummary(
 	Guid FileID,
-	Guid ProducerID,
+	Guid? ProducerID,
 	string OriginalFileName,
 	string Format,
 	int Size,

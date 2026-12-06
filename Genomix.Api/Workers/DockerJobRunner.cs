@@ -30,6 +30,7 @@ public sealed class DockerJobRunner : IJobRunner
 		Job job,
 		CancellationToken cancellationToken)
 	{
+		// --->> Validate and initialize Docker client {r}
 		/*
 		first, we take the image ref from the tool object, 
 		which it does store in DB; throw exception if the
@@ -58,6 +59,8 @@ public sealed class DockerJobRunner : IJobRunner
 			job.JobID
 		);
 		
+
+		// --->> pull the Docker image {o}
 		/*
 		images are static blueprints; containers are live instances
 		of those images
@@ -77,11 +80,13 @@ public sealed class DockerJobRunner : IJobRunner
 			cancellationToken
 		);
 		
+
+		// --->> Build the actual container {y}
 		/*
 		asynchronously create a container using the image as the
 		blueprint as intended
 		*/
-		string[] fullCommandArray = ["sh", "-c", job.CommandBody, "-o", "/out"];
+		string[] fullCommandArray = ["sh", "-c", job.CommandBody];
 
 		var hostInputDir = @"C:\dev\Genomix\TestData"; 
 		var hostOutDir   = Path.GetFullPath(Path.Combine("jobs", job.JobID.ToString()));
@@ -119,6 +124,8 @@ public sealed class DockerJobRunner : IJobRunner
 
 		Directory.CreateDirectory(hostOutDir);
 
+
+		// Start the container {g}
 		/*
 		try to start the container, again asynchronously, and
 		started = true if the container starts successfully
@@ -139,6 +146,8 @@ public sealed class DockerJobRunner : IJobRunner
 			);
 		}
 
+
+		// Wait for the container to finish and get output {b}
 		/*
 		save the response of the Docker client's container once it
 		finishes processing
@@ -165,5 +174,7 @@ public sealed class DockerJobRunner : IJobRunner
 		we entirely expect our containers to output their files separately
 		*/
 		return new JobRunResult(container.ID, checked((int)waitResponse.StatusCode));
+
+
 	}
 }
