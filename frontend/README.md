@@ -1266,3 +1266,122 @@ Edges reference `source` / `sourceHandle` / `target` / `targetHandle`, where a h
 - Remove the custom extension field from `InputSettingsPopup.tsx`.
 - Add settings (parameters) for tool nodes; only Input nodes have a settings pop-up for now.
 - The list panel and cards still use static samples (`workflow-1`, `workflow-2`). Move them to one shared hook that calls `GET /workflows`.
+
+
+# Update Dec 7, 2026 5:38 am
+- Remove a connection by clicking it and pressing Backspace/Delete, or by double-clicking it.
+
+# app structure Dec 7, 8:20 pm 
+|-- .gitattributes
+|-- .gitignore
+|-- .vscode
+  |-- settings.json
+|-- backend_commands.txt
+|-- dotnet-tools.json
+|-- frontend
+  |-- .gitignore
+  |-- eslint.config.js
+  |-- index.html
+  |-- package.json
+  |-- package-lock.json
+  |-- public
+    |-- favicon.svg
+    |-- icons.svg
+  |-- README.md
+  |-- src
+    |-- api
+      |-- client.ts
+    |-- App.tsx
+    |-- auth
+      |-- AuthProvider.tsx
+      |-- context.ts
+      |-- RequireAuth.tsx
+      |-- useAuth.ts
+    |-- components
+      |-- Sidebar
+        |-- Sidebar.tsx
+      |-- SidePanel
+        |-- SidePanel.tsx
+    |-- features
+      |-- search
+        |-- SearchPanel.tsx
+      |-- workflows
+        |-- components
+          |-- editor
+            |-- dummyTools.ts
+            |-- editor.css
+            |-- EditorCanvas.tsx
+            |-- EditorContext.ts
+            |-- FilesPanel.tsx
+            |-- formats.ts
+            |-- InputSettingsPopup.tsx
+            |-- mockStore.ts
+            |-- nodes
+              |-- InputDatasetNode.tsx
+              |-- ToolNode.tsx
+            |-- RunPanel.tsx
+            |-- ToolkitPanel.tsx
+            |-- types.ts
+          |-- WorkflowListPanel.tsx
+    |-- index.css
+    |-- layouts
+      |-- AppShell.tsx
+    |-- main.tsx
+    |-- pages
+      |-- HomePage.tsx
+      |-- LoginPage.tsx
+      |-- workflows
+        |-- WorkflowEditorPage.tsx
+        |-- WorkflowsIndexPage.tsx
+  |-- tsconfig.app.json
+  |-- tsconfig.json
+  |-- tsconfig.node.json
+  |-- vite.config.ts
+|-- Genomix.Api
+  |-- appsettings.Development.json
+  |-- appsettings.json
+  |-- Endpoints
+    |-- AuthEndpoints.cs
+    |-- FileEndpoints.cs
+    |-- JobEndpoints.cs
+    |-- ResourceEndpoints.cs
+    |-- ToolEndpoints.cs
+    |-- UserEndpoints.cs
+  |-- Genomix.Api.csproj
+  |-- Genomix.Api.http
+  |-- Program.cs
+  |-- Properties
+    |-- launchSettings.json
+  |-- Seeding
+    |-- UserToolSeeder.cs
+  |-- Workers
+    |-- DockerJobRunner.cs
+    |-- FakeJobRunner.cs
+    |-- IJobRunner.cs
+    |-- JobWorker.cs
+|-- Genomix.Core
+  |-- Class1.cs
+  |-- FileRecord.cs
+  |-- Genomix.Core.csproj
+  |-- Job.cs
+  |-- JobInput.cs
+  |-- JobOutput.cs
+  |-- Tool.cs
+  |-- UserAccount.cs
+|-- Genomix.Infrastructure
+  |-- Class1.cs
+  |-- DBContext.cs
+  |-- DBExtensions.cs
+  |-- Genomix.Infrastructure.csproj
+  |-- Migrations
+    |-- 20261206110834_InitialCreate.cs
+    |-- 20261206110834_InitialCreate.Designer.cs
+    |-- GenomixDbContextModelSnapshot.cs
+|-- Genomix.slnx
+|-- Genomix.Tests
+  |-- Genomix.Tests.csproj
+  |-- UnitTest1.cs
+|-- global.json
+|-- README.md
+|-- scripts
+  |-- reset-dev-database.ps1

@@ -49,6 +49,8 @@ export default function EditorCanvas(p: Props) {
         onDrop={onDrop}
         onDragOver={onDragOver}
         deleteKeyCode={['Backspace', 'Delete']}
+        defaultEdgeOptions={{ interactionWidth: 24 }}
+        onEdgeDoubleClick={(_, edge) => p.onEdgesChange([{ id: edge.id, type: 'remove' }])}
         minZoom={0.3}
         fitView
       >
