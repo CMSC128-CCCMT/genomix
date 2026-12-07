@@ -1385,3 +1385,70 @@ Edges reference `source` / `sourceHandle` / `target` / `targetHandle`, where a h
 |-- README.md
 |-- scripts
   |-- reset-dev-database.ps1
+
+
+
+Part 1: Change history
+
+## 1. Merge: tool installation endpoint + background worker (Dec 7, 2026)
+
+Source branch name and commit are not given in the diff. The merge touches the backend only. No frontend, migration, test, or config files changed. No files were deleted or renamed.
+
+### 1.1 Files
+
+| Status | File | Summary |
+|---|---|---|
+| Modified | `Genomix.Api/Endpoints/ToolEndpoints.cs` | Added `POST /api/tools` and the `CreateToolRequest` record. Added `using Genomix.Api.Workers;` |
+| Modified | `Genomix.Api/Program.cs` | Registered `ToolInstallQueue` (singleton) and `ToolInstallWorker` (hosted service) |
+| **Added** | `Genomix.Api/Workers/ToolInstallWorker.cs` | Contains `ToolInstallQueue` and `ToolInstallWorker` |
+
+### 1.2 New feature: install a tool from a Docker image
+
+1. A client calls `POST /api/tools` with a name and a Docker image reference.
+2. The endpoint saves a `Tool` row with `Status = INSTALLING`, enqueues its `ToolID`, and returns `202 Accepted`.
+3. `ToolInstallWorker` (a `BackgroundService`) installs tools **one at a time**.
+4. It pulls the image with Docker.DotNet (`Images.CreateImageAsync`, `FromImage = ImageReference`, no registry auth, progress ignored), then inspects the image.
+5. Success: `ImageDigest` = first `RepoDigests` entry, or the image `ID` if none. `Status = INSTALLED`, `InstalledAt = UtcNow`.
+6. Any exception: `Status = FAILED` and the error is logged. **No failure reason is stored on the tool.**
+
+**Startup recovery:** on start, the worker re-queues every tool still marked `INSTALLING`.
+
+### 1.3 API change
+
+| Method | URL | Body | Response |
+|---|---|---|---|
+| POST (new) | `/api/tools` | `{ "name": string, "imageReference": string, "description"?: string }` | `202 Accepted`, `Location: /api/tools/{toolID}`, body `{ toolID, name, imageReference, status }` |
+
+- Validation: `name` required, max 200 characters. `imageReference` required, max 500. Values are trimmed. Violations return `400 { "message": "..." }`.
+- OpenAPI name `InstallTool`, tag `Tools`.
+- The `Location` header points to `/api/tools/{id}`. The diff does not show a `GET /api/tools/{id}` route, so check that it exists before relying on it.
+- The response only reports `INSTALLING`. The diff shows no progress check other than reading `Status` through the list endpoint.
+- The route group `/api/tools` already existed before this merge. Only the POST is new.
+
+### 1.4 Entity usage inferred from the code (`Tool.cs` is unchanged and unseen)
+
+- The `Tool` constructor is called with 7 arguments: `(Guid, name, description, string.Empty, imageReference, status, DateTime.UtcNow)`. Likely: the empty string is `ImageDigest` (blank until the pull finishes), and `UtcNow` is a created timestamp. `InstalledAt` is set separately by the worker. Not confirmed.
+- DbSet is `db.Tool` (singular). Namespace is `Genomix.Core.Entities`.
+
+### 1.5 Dependencies
+
+- `ToolEndpoints` → `ToolInstallQueue` → `ToolInstallWorker` → Docker daemon and `GenomixDbContext`.
+- The worker creates its own DI scope per install, because the DbContext is scoped and the worker is a singleton.
+- Uses Docker.DotNet, like `DockerJobRunner`. No `.csproj` change is in the diff, so the package is presumably already referenced (not confirmed).
+- Needs a reachable Docker daemon (default endpoint).
+
+### 1.6 Database and config
+
+- No migration, no schema change in the diff. If `Status`, `ImageDigest`, and `InstalledAt` already exist in the model, no reset is needed. Confirm with `dotnet ef migrations has-pending-model-changes -p Genomix.Infrastructure -s Genomix.Api`.
+- No `appsettings*.json` changes.
+- Databases that have tools stuck in `INSTALLING` will re-pull them on the next API start.
+
+### 1.7 Known limitations
+
+- **Shutdown may mark tools FAILED.** The worker catches every `Exception`, including `OperationCanceledException` when the API stops mid-pull. The tool is saved as `FAILED`, not `INSTALLING`, so startup recovery will not retry it. Not confirmed by testing.
+- No retry, timeout, or cancel. No stored failure reason.
+- Sequential installs: one slow pull delays the rest.
+- In-memory queue: only the startup scan of `INSTALLING` rows recovers pending work.
+- No authentication or authorization visible on the endpoint.
+- No duplicate check on `Name` or `ImageReference`.
+- No tests added. The frontend does not call the endpoint.

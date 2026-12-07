@@ -34,7 +34,7 @@ internal static class ToolEndpoints
 				InstallStatus.INSTALLING,
 				DateTime.UtcNow);
 
-			db.Tool.Add(tool);
+			db.Tools.Add(tool);
 			await db.SaveChangesAsync(cancellationToken);
 			installQueue.Enqueue(tool.ToolID);
 
