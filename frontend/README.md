@@ -1452,3 +1452,258 @@ Source branch name and commit are not given in the diff. The merge touches the b
 - No authentication or authorization visible on the endpoint.
 - No duplicate check on `Name` or `ImageReference`.
 - No tests added. The frontend does not call the endpoint.
+
+
+# Workers (`Genomix.Api/Workers`)
+
+Background code that runs outside any HTTP request. There are two independent pipelines, and both use Docker.DotNet.
+
+| File | Role |
+|---|---|
+| `JobWorker.cs` | `BackgroundService`. Polls the database for `QUEUED` jobs and runs them one at a time |
+| `IJobRunner.cs` | One-method contract: `RunAsync(Job, CancellationToken)` returns `JobRunResult` |
+| `DockerJobRunner.cs` | Real runner. Pulls the tool image and runs the job in a container |
+| `FakeJobRunner.cs` | Test runner. Waits 2 seconds and returns exit code 0. Also defines `JobRunResult` |
+| `ToolInstallWorker.cs` | Holds `ToolInstallQueue` and `ToolInstallWorker`. Pulls Docker images for new tools |
+
+`JobWorker` and `IJobRunner` are not the same thing. The worker only finds a job, and the runner does the work.
+
+## 1. Overview
+
+```mermaid
+flowchart TD
+    subgraph API["HTTP endpoints"]
+        te["ToolEndpoints.cs<br/>POST /api/tools"]
+        je["JobEndpoints.cs<br/>creates QUEUED jobs"]
+    end
+
+    subgraph WORKERS["Genomix.Api/Workers"]
+        tq["ToolInstallQueue<br/>in-memory Channel of ToolID"]
+        tiw["ToolInstallWorker<br/>one install at a time"]
+        jw["JobWorker<br/>polls every 2 s"]
+        ijr["IJobRunner"]
+        djr["DockerJobRunner"]
+        fjr["FakeJobRunner"]
+    end
+
+    db[("genomix.db<br/>Tools, Jobs")]
+    docker["Docker daemon"]
+    out["jobs/{JobID}/<br/>output files"]
+
+    te -- "save Tool as INSTALLING" --> db
+    te -- "Enqueue(toolId)" --> tq
+    tq --> tiw
+    tiw -- "pull + inspect image" --> docker
+    tiw -- "INSTALLED or FAILED" --> db
+
+    je -- "insert Job as QUEUED" --> db
+    jw -- "oldest QUEUED job" --> db
+    jw -- "RunAsync(job)" --> ijr
+    ijr --> djr
+    ijr -. "swap in for testing" .-> fjr
+    djr -- "pull, create, start, wait" --> docker
+    docker -- "writes to /out" --> out
+    jw -- "FINISHED or FAILED" --> db
+```
+
+The API and the workers never call each other directly, except that `ToolEndpoints` calls `ToolInstallQueue.Enqueue`. Jobs reach `JobWorker` only through the database: the API writes a `QUEUED` row and the worker finds it on its next poll.
+
+## 2. Job pipeline
+
+### Status lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> QUEUED: job row created
+    QUEUED --> RUNNING: JobWorker picks it up<br/>StartedAt set
+    RUNNING --> FINISHED: exit code 0
+    RUNNING --> FAILED: exit code not 0
+    RUNNING --> FAILED: runner throws<br/>ErrorMessage = exception message
+    FINISHED --> [*]
+    FAILED --> [*]
+```
+
+### `JobWorker`
+
+1. Each loop opens a new DI scope, because `GenomixDbContext` is scoped and the worker is a singleton.
+2. It loads the oldest `QUEUED` job by `CreatedAt`, including its `Tool`.
+3. No job found: wait 2 seconds and poll again.
+4. Job found: set `RUNNING` and `StartedAt`, save, then call `_runner.RunAsync(job)`.
+5. On return, store `ContainerID`, `ExitCode` and `FinishedAt`. Exit code 0 gives `FINISHED`. Anything else gives `FAILED` with "Runner exited with code N".
+6. If the runner throws, the job becomes `FAILED` with the exception message.
+7. Unexpected errors in the outer loop are logged, then the worker waits 5 seconds.
+
+Jobs run one at a time.
+
+### `DockerJobRunner`
+
+```mermaid
+sequenceDiagram
+    participant W as JobWorker
+    participant R as DockerJobRunner
+    participant D as Docker daemon
+
+    W->>R: RunAsync(job)
+    R->>R: read job.Tool.ImageReference<br/>throw if empty
+    R->>D: pull image (every run)
+    R->>R: create jobs/{JobID} folder
+    R->>D: create container genomix-job-{id}<br/>sh -c CommandBody<br/>binds: input to /data, jobs/{JobID} to /out
+    R->>D: start container
+    R->>D: wait for exit
+    D-->>R: exit code
+    R-->>W: JobRunResult(containerId, exitCode)
+```
+
+- The runner returns only the container ID and exit code. Output files are expected to appear in `/out` on their own.
+- stdout and stderr are not captured.
+
+## 3. Tool install pipeline
+
+```mermaid
+flowchart LR
+    post["POST /api/tools"] --> save["Save Tool<br/>Status = INSTALLING"]
+    save --> enq["Enqueue ToolID"]
+    enq --> ret["202 Accepted"]
+    enq --> w["ToolInstallWorker<br/>reads queue"]
+    w --> pull["Pull image"]
+    pull --> insp["Inspect image"]
+    insp --> ok["ImageDigest saved<br/>Status = INSTALLED"]
+    pull -- "any exception" --> bad["Status = FAILED"]
+    insp -- "any exception" --> bad
+```
+
+On startup the worker re-queues every tool still marked `INSTALLING`.
+
+## 4. Known limitations
+
+- `DockerJobRunner` mounts a hardcoded input folder (`C:\dev\Genomix\TestData`). It ignores `JobInput` rows, so it only works on one machine.
+- Containers are never removed. The name is fixed per job, so re-running a job ID fails with a name conflict.
+- Cancellation during a job (API shutdown) leaves the job stuck in `RUNNING`. There is no startup recovery for jobs.
+- Cancellation during a tool install marks the tool `FAILED` instead of leaving it `INSTALLING`.
+- No `FileRecord` or `JobOutput` rows are created from the files in `/out`.
+- `DockerJobRunner` does not check that the tool is `INSTALLED`. It pulls the image itself.
+- No retry, timeout or cancel, for jobs or installs.
+- `JobRunResult` is defined in `FakeJobRunner.cs`. It should move to its own file.
+- Which runner is active is set in `Program.cs`. It is currently `DockerJobRunner`.
+
+
+# App Structure Update - Dec, 8, 2026 - 12:51 am
+|-- .gitattributes
+|-- .gitignore
+|-- .vscode
+  |-- settings.json
+|-- backend_commands.txt
+|-- dotnet-tools.json
+|-- frontend
+  |-- .gitignore
+  |-- AppContext.md
+  |-- Changelog.md
+  |-- documentation
+    |-- AppContext.md
+    |-- Changelog.md
+  |-- eslint.config.js
+  |-- index.html
+  |-- package.json
+  |-- package-lock.json
+  |-- public
+    |-- favicon.svg
+    |-- icons.svg
+  |-- README.md
+  |-- src
+    |-- api
+      |-- client.ts
+    |-- App.tsx
+    |-- auth
+      |-- AuthProvider.tsx
+      |-- context.ts
+      |-- RequireAuth.tsx
+      |-- useAuth.ts
+    |-- components
+      |-- Sidebar
+        |-- Sidebar.tsx
+      |-- SidePanel
+        |-- SidePanel.tsx
+    |-- features
+      |-- search
+        |-- SearchPanel.tsx
+      |-- workflows
+        |-- components
+          |-- editor
+            |-- dummyTools.ts
+            |-- editor.css
+            |-- EditorCanvas.tsx
+            |-- EditorContext.ts
+            |-- FilesPanel.tsx
+            |-- formats.ts
+            |-- InputSettingsPopup.tsx
+            |-- mockStore.ts
+            |-- nodes
+              |-- InputDatasetNode.tsx
+              |-- ToolNode.tsx
+            |-- RunPanel.tsx
+            |-- ToolkitPanel.tsx
+            |-- types.ts
+          |-- WorkflowListPanel.tsx
+    |-- index.css
+    |-- layouts
+      |-- AppShell.tsx
+    |-- main.tsx
+    |-- pages
+      |-- HomePage.tsx
+      |-- LoginPage.tsx
+      |-- workflows
+        |-- WorkflowEditorPage.tsx
+        |-- WorkflowsIndexPage.tsx
+  |-- tsconfig.app.json
+  |-- tsconfig.json
+  |-- tsconfig.node.json
+  |-- vite.config.ts
+|-- Genomix.Api
+  |-- appsettings.Development.json
+  |-- appsettings.json
+  |-- Endpoints
+    |-- AuthEndpoints.cs
+    |-- FileEndpoints.cs
+    |-- JobEndpoints.cs
+    |-- ResourceEndpoints.cs
+    |-- ToolEndpoints.cs
+    |-- UserEndpoints.cs
+  |-- Genomix.Api.csproj
+  |-- Genomix.Api.http
+  |-- Program.cs
+  |-- Properties
+    |-- launchSettings.json
+  |-- Seeding
+    |-- UserToolSeeder.cs
+  |-- Workers
+    |-- DockerJobRunner.cs
+    |-- FakeJobRunner.cs
+    |-- IJobRunner.cs
+    |-- JobWorker.cs
+    |-- ToolInstallWorker.cs
+|-- Genomix.Core
+  |-- Class1.cs
+  |-- FileRecord.cs
+  |-- Genomix.Core.csproj
+  |-- Job.cs
+  |-- JobInput.cs
+  |-- JobOutput.cs
+  |-- Tool.cs
+  |-- UserAccount.cs
+|-- Genomix.Infrastructure
+  |-- Class1.cs
+  |-- DBContext.cs
+  |-- DBExtensions.cs
+  |-- Genomix.Infrastructure.csproj
+  |-- Migrations
+    |-- 20261206110834_InitialCreate.cs
+    |-- 20261206110834_InitialCreate.Designer.cs
+    |-- GenomixDbContextModelSnapshot.cs
+|-- Genomix.slnx
+|-- Genomix.Tests
+  |-- Genomix.Tests.csproj
+  |-- UnitTest1.cs
+|-- global.json
+|-- README.md
+|-- scripts
+  |-- reset-dev-database.ps1
