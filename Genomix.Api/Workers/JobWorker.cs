@@ -64,6 +64,8 @@ public sealed class JobWorker : BackgroundService
 
         var job = await db.Jobs
             .Include(candidate => candidate.Tool)
+            .Include(candidate => candidate.Inputs)
+                .ThenInclude(input => input.File)
             .Where(candidate => candidate.Status == JobStatus.QUEUED)
             .OrderBy(candidate => candidate.CreatedAt)
             .FirstOrDefaultAsync(cancellationToken);
@@ -87,6 +89,26 @@ public sealed class JobWorker : BackgroundService
             job.Status = result.ExitCode == 0
                 ? JobStatus.FINISHED
                 : JobStatus.FAILED;
+
+            var outputDirectory = Path.GetFullPath(Path.Combine("jobs", job.JobID.ToString()));
+            foreach (var path in Directory.Exists(outputDirectory)
+                ? Directory.GetFiles(outputDirectory)
+                : [])
+            {
+                var outputName = Path.GetFileName(path);
+                var fileId = Guid.NewGuid();
+                db.Files.Add(new FileRecord(
+                    fileId,
+                    job.JobID,
+                    null,
+                    outputName,
+                    path,
+                    DateTime.UtcNow,
+                    Path.GetExtension(outputName),
+                    new FileInfo(path).Length,
+                    0));
+                db.JobOutput.Add(new JobOutput(Guid.NewGuid(), job.JobID, fileId, outputName));
+            }
 
             if (job.Status == JobStatus.FAILED)
             {
