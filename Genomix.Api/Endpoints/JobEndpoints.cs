@@ -16,7 +16,8 @@ internal static class JobEndpoints
 		jobs.MapPost("", async (
 			CreateJobRequest request,
 			GenomixDbContext db,
-			CancellationToken cancellationToken) =>
+			CancellationToken cancellationToken
+		) =>
 		{
 			if (!await db.UserAccount.AnyAsync(
 				user => user.UserID == request.RequesterID,

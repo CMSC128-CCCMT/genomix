@@ -6,6 +6,64 @@ command:
 dotnet run --project ./Genomix.Api --launch-profile http
 
 --------------------------------------------------------------------------------
+### test the resumable file upload endpoints (powershell)
+usage notes:
+- run the backend in Development first so the seeded test user exists
+- this small test file fits in one chunk; the test still exercises session creation, chunk upload, missing-chunk reporting, and completion
+- a successful test leaves a FileRecord and completed file in the server's configured upload storage
+
+command:
+$baseUrl = "http://localhost:5222"
+$uploaderId = "11111111-1111-1111-1111-111111111111"
+$testFile = New-TemporaryFile
+
+try {
+  [System.IO.File]::WriteAllBytes($testFile.FullName, [byte[]](0..255))
+  $fileSize = (Get-Item -LiteralPath $testFile.FullName).Length
+
+  $startBody = @{
+    UploaderID = $uploaderId
+    FileName = "upload-test.bin"
+    FileSize = $fileSize
+  } | ConvertTo-Json
+
+  $session = Invoke-RestMethod `
+    -Method Post `
+    -Uri "$baseUrl/api/files/uploads" `
+    -ContentType "application/json" `
+    -Body $startBody
+
+  $uploadId = $session.UploadID
+  $missingBefore = Invoke-RestMethod `
+    -Method Get `
+    -Uri "$baseUrl/api/files/uploads/$uploadId/missing-chunks?uploaderId=$uploaderId"
+  $missingBefore.MissingChunks
+
+  Invoke-RestMethod `
+    -Method Put `
+    -Uri "$baseUrl/api/files/uploads/$uploadId/chunks/0?uploaderId=$uploaderId" `
+    -ContentType "application/octet-stream" `
+    -InFile $testFile.FullName
+
+  $missingAfter = Invoke-RestMethod `
+    -Method Get `
+    -Uri "$baseUrl/api/files/uploads/$uploadId/missing-chunks?uploaderId=$uploaderId"
+  $missingAfter.MissingChunks
+
+  $completedFile = Invoke-RestMethod `
+    -Method Post `
+    -Uri "$baseUrl/api/files/uploads/$uploadId/complete?uploaderId=$uploaderId"
+  $completedFile
+}
+finally {
+  echo "Your test file is at:"
+  $testFile.FullName
+}
+
+-> AFTER: use this command to remove the test file
+Remove-Item -LiteralPath $testFile.FullName -Force
+
+--------------------------------------------------------------------------------
 ### (powershell) temporarily allow scripts to bypass security
 command:
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
