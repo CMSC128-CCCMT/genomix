@@ -2,7 +2,7 @@ using Genomix.Core.Entities;
 
 namespace Genomix.Api.Services;
 
-// Service: LocalStorageService {white}
+// Singleton Service: LocalStorageService {white}
 /*
 Writes upload chunks and completed files to local disk. FileSaveService
 orchestrates this storage and handles upload-session checks and database
@@ -31,8 +31,7 @@ public sealed class LocalStorageService : IStorageService
 	// Constructor: LocalStorageService {r}
 	public LocalStorageService(
 		IWebHostEnvironment environment,
-		IConfiguration configuration
-	)
+		IConfiguration configuration)
 	{
 		var configuredRoot = configuration["FileStorage:RootDirectory"];
 		var root = string.IsNullOrWhiteSpace(configuredRoot)

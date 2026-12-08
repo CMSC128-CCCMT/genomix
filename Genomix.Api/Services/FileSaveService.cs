@@ -4,6 +4,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Genomix.Api.Services;
 
+// Scoped Service: FileSaveService {white}
+/*
+Orchestrates the process of saving a file, typically called upon when 
+handling new file uploads.
+
+Responsible for orchestration, validation, and database work, while
+LocalStorageService is responsible for actually saving the file to
+disk, including the chunkifying protocol.
+*/
+
+
 public sealed class FileSaveService : IFileSaveService
 {
 	// Chunks are 64 MiB; uploads are limited to 100 GiB.
@@ -11,17 +22,17 @@ public sealed class FileSaveService : IFileSaveService
 	private const long MaxFileSizeBytes = 100L * 1024 * 1024 * 1024;
 
 	// Handles filesystem operations separately from upload-session persistence.
-	private readonly IStorageService _fileStore;
+	private readonly IStorageService _localStorageService;
 	private readonly GenomixDbContext _db;
 	private readonly ILogger<FileSaveService> _logger;
 
 	public FileSaveService(
 		GenomixDbContext db,
-		IStorageService fileStore,
+		IStorageService localStorageService,
 		ILogger<FileSaveService> logger)
 	{
 		_db = db;
-		_fileStore = fileStore;
+		_localStorageService = localStorageService;
 		_logger = logger;
 	}
 
@@ -72,9 +83,10 @@ public sealed class FileSaveService : IFileSaveService
 			chunkCount: chunkCount,
 			createdAt: createdAt,
 			expiredAt: createdAt.AddHours(24),
-			status: Status.ACTIVE);
+			status: Status.ACTIVE
+		);
 
-		_fileStore.CreateSessionDirectory(session.UploadID);
+		_localStorageService.CreateSessionDirectory(session.UploadID);
 		_db.UploadSessions.Add(session);
 		await _db.SaveChangesAsync(cancellationToken);
 
@@ -98,7 +110,7 @@ public sealed class FileSaveService : IFileSaveService
 		ArgumentNullException.ThrowIfNull(content);
 
 		var session = await GetActiveSessionAsync(uploadId, uploaderId, cancellationToken);
-		await _fileStore.SaveChunkAsync(
+		await _localStorageService.SaveChunkAsync(
 			session,
 			index,
 			content,
@@ -119,7 +131,7 @@ public sealed class FileSaveService : IFileSaveService
 		CancellationToken cancellationToken)
 	{
 		var session = await GetActiveSessionAsync(uploadId, uploaderId, cancellationToken);
-		return _fileStore.FindMissingChunks(session);
+		return _localStorageService.FindMissingChunks(session);
 	}
 
 
@@ -136,7 +148,7 @@ public sealed class FileSaveService : IFileSaveService
 		CancellationToken cancellationToken)
 	{
 		var session = await GetActiveSessionAsync(uploadId, uploaderId, cancellationToken);
-		var missingChunks = _fileStore.FindMissingChunks(session);
+		var missingChunks = _localStorageService.FindMissingChunks(session);
 		if (missingChunks.Count > 0)
 		{
 			throw new InvalidOperationException(
@@ -144,7 +156,7 @@ public sealed class FileSaveService : IFileSaveService
 		}
 
 		var fileId = Guid.NewGuid();
-		var storedFile = await _fileStore.AssembleFileAsync(
+		var storedFile = await _localStorageService.AssembleFileAsync(
 			session,
 			fileId,
 			cancellationToken);
@@ -171,7 +183,7 @@ public sealed class FileSaveService : IFileSaveService
 		{
 			try
 			{
-				_fileStore.DeleteCompletedFile(fileId);
+				_localStorageService.DeleteCompletedFile(fileId);
 			}
 			catch (IOException cleanupException)
 			{
@@ -193,7 +205,7 @@ public sealed class FileSaveService : IFileSaveService
 
 		try
 		{
-			_fileStore.DeleteSessionDirectory(uploadId);
+			_localStorageService.DeleteSessionDirectory(uploadId);
 		}
 		catch (IOException cleanupException)
 		{

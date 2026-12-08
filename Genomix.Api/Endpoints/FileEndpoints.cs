@@ -1,3 +1,4 @@
+using Genomix.Api.Services;
 using Genomix.Core.Entities;
 using Genomix.Infrastructure;
 using Microsoft.EntityFrameworkCore;
@@ -15,47 +16,44 @@ internal static class FileEndpoints
 		*/
 		// starts a new file upload
 		files.MapPost("/uploads", async (
-			FileUploadRequest request, 
-			GenomixDbContext db, 
-			CancellationToken cancellationToken
-		) =>
+			StartUploadRequest request,
+			IFileSaveService fileSaveService,
+			CancellationToken cancellationToken) =>
 		{
-			if (!await db.UserAccount.AnyAsync(
-				user => user.UserID == request.UploaderID,
+			var session = await fileSaveService.StartFileSaveAsync(
+				request.UploaderID,
+				request.FileName,
+				request.FileSize,
 				cancellationToken
-			))
-			{
-				return Results.NotFound(new { message = "Uploader not found in database." });
-			}
-
-			var file = new FileRecord(
-				fileID			: Guid.NewGuid(),
-				producerID		: null,
-				uploaderID		: request.UploaderID,
-				originalFileName: request.FileContent.FileName,
-				serverPath		: "C:/dev/Genomix/TestData",
-				createdAt		: DateTime.Now,
-				format			: ".balls", // FIX: replace later
-				size			: 69, // FIX: replace later
-				checksum		: 0
 			);
 
-			return Results.Accepted(
-				// $"/api/jobs/{job.JobID}",
-				// new { job.JobID, job.Status, job.CreatedAt }
-			);
-		});
+			return Results.Created($"/api/files/uploads/{session.UploadID}", session);
+		}).WithName("StartFileUpload");
 
 
 		/*
-		--->> POST endpoint at /api/files/upload {o}
+		--->> GET endpoint at /api/files/upload {o}
 		*/
-		// files.MapPut("/upload/{id:}", async (
-		// 	FileUploadRequest request, 
-		// 	GenomixDbContext db, 
-		// 	CancellationToken cancellationToken
-		// ) =>
-		// {}
+		files.MapGet("/uploads", async (
+			GenomixDbContext db,
+			CancellationToken cancellationToken
+		) =>
+		{
+			var results = await db.UploadSessions
+				.AsNoTracking()
+				.OrderByDescending(session => session.CreatedAt)
+				.Select(session => new UploadSessionSummary(
+					session.UploadID,
+					session.UploaderID,
+					session.OriginalFileName,
+					session.FileSize,
+					session.CreatedAt,
+					session.ExpiredAt,
+					session.Status))
+				.ToListAsync(cancellationToken);
+			
+			return Results.Ok(results);
+		}).WithName("GetUploadSessions");
 
 		
 		/*
@@ -109,6 +107,17 @@ internal static class FileEndpoints
 	}
 }
 
+
+// DTOs {r}
+/*
+Are not one-to-one with the database entities. They are 
+used to shape the data returned by the (GET) API endpoints, 
+providing a simplified view of the underlying data structures.
+
+Also help to decouple the API layer from the database layer, 
+allowing for changes in the database schema without affecting 
+the API contract + hides security-sensitive information.
+*/
 public sealed record FileSummary(
 	Guid FileID,
 	Guid? ProducerID,
@@ -119,9 +128,26 @@ public sealed record FileSummary(
 	DateTime CreatedAt
 );
 
+public sealed record UploadSessionSummary(
+	Guid UploadID,
+	Guid UploaderID,
+	string OriginalFileName,
+	long FileSize,
+	DateTime CreatedAt,
+	DateTime? ExpiredAt, 
+	Status Status
+);
+
 
 public sealed record FileUploadRequest(
 	Guid UploaderID,
 	IFormFile FileContent,
 	Dictionary<string, object> Parameters
+);
+
+
+public sealed record StartUploadRequest(
+	Guid UploaderID,
+	string FileName,
+	long FileSize
 );
