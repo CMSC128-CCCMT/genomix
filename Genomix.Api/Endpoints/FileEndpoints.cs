@@ -55,6 +55,30 @@ internal static class FileEndpoints
 			return Results.Ok(results);
 		}).WithName("GetUploadSessions");
 
+
+		files.MapGet("/uploads/{id:guid}", async (
+			Guid id,
+			GenomixDbContext db,
+			CancellationToken cancellationToken
+		) =>
+		{
+			var result = await db.UploadSessions
+				.AsNoTracking()
+				.Where(session => session.UploadID == id)
+				.Select(session => new UploadSessionSummary(
+					session.UploadID,
+					session.UploaderID,
+					session.OriginalFileName,
+					session.FileSize,
+					session.CreatedAt,
+					session.ExpiredAt,
+					session.Status
+				))
+				.SingleOrDefaultAsync(cancellationToken);
+
+			return result is null ? (IResult)Results.NotFound() : Results.Ok(result);
+		}).WithName("GetUploadById");
+
 		
 		/*
 		--->> GET endpoint at /api/files {y}
@@ -84,7 +108,11 @@ internal static class FileEndpoints
 		/*
 		--->> GET endpoint at /api/files/<file_id> {v}
 		*/
-		files.MapGet("/{id:guid}", async (Guid id, GenomixDbContext db, CancellationToken cancellationToken) =>
+		files.MapGet("/{id:guid}", async (
+			Guid id, 
+			GenomixDbContext db, 
+			CancellationToken cancellationToken
+		) =>
 		{
 			var result = await db.Files
 				.AsNoTracking()
