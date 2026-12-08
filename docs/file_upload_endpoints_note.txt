@@ -1,0 +1,45 @@
+--------------------------------------------------------------------------------
+
+NOTES ON THE FRONTEND IMPL. OF FILE UPLOADS
+
+--------------------------------------------------------------------------------
+
+* since were expecting the client to upload large multiple-GB files, i split the upload process into several endpoints and implemented chunked uploading
+
+* in chunked uploads, a large multi-GB file gets split into 64 MB chunks. we read one chunk at a time and save it one at a time, before assembling it all together when all the chunks are uploaded
+
+* main benefit: we dont have to push multiple GBs onto memory, and if the file upload is interrupted (will take a while since its a big file), we can just resume from the last chunk instead of reuploading everything
+
+* lmk if the endpoints break in the frontend
+
+
+guide to added endpoints:
+    POST /api/files/uploads 
+      - start the session and receive its UploadID, ChunkSize, and ChunkCount
+
+    PUT /api/files/uploads/{uploadId}/chunks/{index} 
+      - send each sliced chunk to memory
+
+    GET /api/files/uploads/{uploadId}/missing-chunks
+      - resend the missing indexes
+      - use this if the file upload is interrupted; instead of reuploading everything, only the missing chunks are reuploaded
+
+    POST /api/files/uploads/{uploadId}/complete
+      - assemble the file and receive its file metadata.
+
+* the backend service these endpoints are connected to handles the database operations; HOWEVER, the frontend is the one thats supposed to chain these endpoints into a pipeline
+
+* the frontend is expected to chunk the files; a small algorithm like this probs good enough, as long as it doesnt read the entirety of the multi-GB file into memory at once (which is bad)
+
+(the algorithm)
+for (let index = 0; index < session.chunkCount; index++) {
+  const start = index * session.chunkSize;
+  const end = Math.min(start + session.chunkSize, file.size);
+  const chunk = file.slice(start, end);
+
+  await fetch(`/api/files/uploads/${session.uploadID}/chunks/${index}?uploaderId=${uploaderId}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/octet-stream" },
+    body: chunk
+  });
+}
