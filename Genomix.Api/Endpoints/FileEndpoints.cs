@@ -2,6 +2,7 @@ using Genomix.Api.Services;
 using Genomix.Core.Entities;
 using Genomix.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Http.Features;
 
 namespace Genomix.Api.Endpoints;
 
@@ -20,19 +21,163 @@ internal static class FileEndpoints
 			IFileSaveService fileSaveService,
 			CancellationToken cancellationToken) =>
 		{
-			var session = await fileSaveService.StartFileSaveAsync(
-				request.UploaderID,
-				request.FileName,
-				request.FileSize,
-				cancellationToken
-			);
+			try
+			{
+				var session = await fileSaveService.StartFileSaveAsync(
+					request.UploaderID,
+					request.FileName,
+					request.FileSize,
+					cancellationToken
+				);
 
-			return Results.Created($"/api/files/uploads/{session.UploadID}", session);
+				return (IResult)Results.Created($"/api/files/uploads/{session.UploadID}", session);
+			}
+			catch (ArgumentException exception)
+			{
+				return Results.BadRequest(new { message = exception.Message });
+			}
+			catch (KeyNotFoundException exception)
+			{
+				return Results.NotFound(new { message = exception.Message });
+			}
 		}).WithName("StartFileUpload");
 
 
 		/*
-		--->> GET endpoint at /api/files/upload {o}
+		--->> PUT endpoint at /api/files/uploads/<upload_id>/chunks/<index> {o}
+		*/
+		files.MapPut("/uploads/{id:guid}/chunks/{index:int}", async (
+			Guid id,
+			int index,
+			Guid uploaderId,
+			HttpContext httpContext,
+			HttpRequest request,
+			IFileSaveService fileSaveService,
+			CancellationToken cancellationToken) =>
+		{
+			var requestSizeLimit = httpContext.Features.Get<IHttpMaxRequestBodySizeFeature>();
+			if (requestSizeLimit is { IsReadOnly: false })
+			{
+				requestSizeLimit.MaxRequestBodySize = FileSaveService.ChunkSizeBytes;
+			}
+
+			if (request.ContentLength is not long contentLength)
+			{
+				return Results.BadRequest(new { message = "Content-Length is required for a chunk." });
+			}
+
+			try
+			{
+				await fileSaveService.SaveChunkAsync(
+					id,
+					uploaderId,
+					index,
+					request.Body,
+					contentLength,
+					cancellationToken);
+
+				return (IResult)Results.NoContent();
+			}
+			catch (ArgumentException exception)
+			{
+				return Results.BadRequest(new { message = exception.Message });
+			}
+			catch (InvalidDataException exception)
+			{
+				return Results.BadRequest(new { message = exception.Message });
+			}
+			catch (KeyNotFoundException exception)
+			{
+				return Results.NotFound(new { message = exception.Message });
+			}
+			catch (UploadOwnershipException)
+			{
+				return Results.StatusCode(StatusCodes.Status403Forbidden);
+			}
+			catch (InvalidOperationException exception)
+			{
+				return Results.Conflict(new { message = exception.Message });
+			}
+		}).WithName("UploadFileChunk");
+
+
+		/*
+		--->> GET endpoint at /api/files/uploads/<upload_id>/missing-chunks {y}
+		*/
+		files.MapGet("/uploads/{id:guid}/missing-chunks", async (
+			Guid id,
+			Guid uploaderId,
+			IFileSaveService fileSaveService,
+			CancellationToken cancellationToken) =>
+		{
+			try
+			{
+				var missingChunks = await fileSaveService.GetMissingChunksAsync(
+					id,
+					uploaderId,
+					cancellationToken);
+
+				return (IResult)Results.Ok(new { UploadID = id, MissingChunks = missingChunks });
+			}
+			catch (KeyNotFoundException exception)
+			{
+				return Results.NotFound(new { message = exception.Message });
+			}
+			catch (UploadOwnershipException)
+			{
+				return Results.StatusCode(StatusCodes.Status403Forbidden);
+			}
+			catch (InvalidOperationException exception)
+			{
+				return Results.Conflict(new { message = exception.Message });
+			}
+		}).WithName("GetMissingUploadChunks");
+
+
+		/*
+		--->> POST endpoint at /api/files/uploads/<upload_id>/complete {g}
+		*/
+		files.MapPost("/uploads/{id:guid}/complete", async (
+			Guid id,
+			Guid uploaderId,
+			IFileSaveService fileSaveService,
+			CancellationToken cancellationToken) =>
+		{
+			try
+			{
+				var file = await fileSaveService.CompleteUploadAsync(
+					id,
+					uploaderId,
+					cancellationToken);
+
+				var response = new FileSummary(
+					file.FileID,
+					file.ProducerID,
+					file.OriginalFileName,
+					file.Format,
+					file.Size,
+					file.Checksum,
+					file.CreatedAt);
+
+				return (IResult)Results.Created($"/api/files/{file.FileID}", response);
+			}
+			catch (KeyNotFoundException exception)
+			{
+				return Results.NotFound(new { message = exception.Message });
+			}
+			catch (UploadOwnershipException)
+			{
+				return Results.StatusCode(StatusCodes.Status403Forbidden);
+			}
+			catch (InvalidOperationException exception)
+			{
+				return Results.Conflict(new { message = exception.Message });
+			}
+		}).WithName("CompleteFileUpload");
+
+
+		/*
+		--->> GET endpoint at /api/files/uploads {b}
 		*/
 		files.MapGet("/uploads", async (
 			GenomixDbContext db,
@@ -56,6 +201,9 @@ internal static class FileEndpoints
 		}).WithName("GetUploadSessions");
 
 
+		/*
+		--->> GET endpoint at /api/files/upload/<id> {i}
+		*/
 		files.MapGet("/uploads/{id:guid}", async (
 			Guid id,
 			GenomixDbContext db,
@@ -81,7 +229,7 @@ internal static class FileEndpoints
 
 		
 		/*
-		--->> GET endpoint at /api/files {y}
+		--->> GET endpoint at /api/files {v}
 		*/
 		files.MapGet("", async (
 			GenomixDbContext db, 
@@ -106,7 +254,7 @@ internal static class FileEndpoints
 
 
 		/*
-		--->> GET endpoint at /api/files/<file_id> {v}
+		--->> GET endpoint at /api/files/<file_id> {r}
 		*/
 		files.MapGet("/{id:guid}", async (
 			Guid id, 
@@ -164,13 +312,6 @@ public sealed record UploadSessionSummary(
 	DateTime CreatedAt,
 	DateTime? ExpiredAt, 
 	Status Status
-);
-
-
-public sealed record FileUploadRequest(
-	Guid UploaderID,
-	IFormFile FileContent,
-	Dictionary<string, object> Parameters
 );
 
 

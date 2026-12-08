@@ -18,7 +18,7 @@ disk, including the chunkifying protocol.
 public sealed class FileSaveService : IFileSaveService
 {
 	// Chunks are 64 MiB; uploads are limited to 100 GiB.
-	private const int ChunkSizeBytes = 64 * 1024 * 1024;
+	internal const int ChunkSizeBytes = 64 * 1024 * 1024;
 	private const long MaxFileSizeBytes = 100L * 1024 * 1024 * 1024;
 
 	// Handles filesystem operations separately from upload-session persistence.
@@ -248,7 +248,7 @@ public sealed class FileSaveService : IFileSaveService
 
 		if (session.UploaderID != uploaderId)
 		{
-			throw new UnauthorizedAccessException("Upload belongs to a different user.");
+			throw new UploadOwnershipException("Upload belongs to a different user.");
 		}
 
 		if (session.Status != Status.ACTIVE)
@@ -299,4 +299,9 @@ public sealed class FileSaveService : IFileSaveService
 	}
 
 
+}
+
+public sealed class UploadOwnershipException(string message) : Exception(message)
+{
+	// empty class; a throwable exception
 }
