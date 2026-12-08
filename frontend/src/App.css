@@ -548,6 +548,39 @@
   font-size: 10px;
 }
 
+.upload-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 12px;
+  padding: 10px;
+  border: 1px solid #aaa;
+  background: #fff;
+  font-size: 11px;
+}
+
+.upload-panel h2 {
+  margin: 0;
+  font-size: 13px;
+}
+
+.upload-panel input,
+.upload-panel select {
+  width: 100%;
+  min-width: 0;
+  font-size: 10px;
+}
+
+.upload-panel p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.run-panel a {
+  overflow-wrap: anywhere;
+  font-size: 10px;
+}
+
 .editor-layout {
   display: grid;
   grid-template-columns: 215px minmax(0, 1fr) 220px;
