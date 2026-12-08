@@ -1,0 +1,40 @@
+import { useContext } from 'react'
+import { Handle, Position, type NodeProps } from '@xyflow/react'
+import { EditorActionsContext } from '../EditorContext'
+import { getTool } from '../dummyTools'
+import { formatList } from '../formats'
+import type { ToolFlowNode } from '../types'
+
+export default function ToolNode({ id, data, selected }: NodeProps<ToolFlowNode>) {
+  const { removeNode, toggleOutput } = useContext(EditorActionsContext)
+  const tool = getTool(data.toolId)
+
+  return (
+    <div className={`wf-node${selected ? ' selected' : ''}`}>
+      <div className="wf-node-head">
+        <span className="wf-node-title">{data.step}: {tool?.name ?? 'Unknown tool'}</span>
+        <button className="nodrag wf-icon-btn" onClick={() => removeNode(id)} title="Remove" aria-label="Remove node">✕</button>
+      </div>
+      {tool?.inputs.map((p) => (
+        <div key={p.id} className="wf-port wf-port-in">
+          <Handle type="target" position={Position.Left} id={p.id} />
+          <span>{p.label}</span>
+          <small title={`Accepts ${formatList(p.formats)}`}>{formatList(p.formats)}</small>
+        </div>
+      ))}
+      {tool?.outputs.map((p) => (
+        <div key={p.id} className="wf-port wf-port-out">
+          <label className="nodrag wf-check">
+            <input
+              type="checkbox"
+              checked={data.checkedOutputs.includes(p.id)}
+              onChange={() => toggleOutput(id, p.id)}
+            />
+            <span>{p.label} ({formatList(p.formats)})</span>
+          </label>
+          <Handle type="source" position={Position.Right} id={p.id} />
+        </div>
+      ))}
+    </div>
+  )
+}

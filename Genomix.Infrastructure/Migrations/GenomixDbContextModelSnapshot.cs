@@ -164,7 +164,7 @@ namespace Genomix.Infrastructure.Migrations
 
                     b.HasIndex("JobID");
 
-                    b.ToTable("JobOutput");
+                    b.ToTable("JobOutputs");
                 });
 
             modelBuilder.Entity("Genomix.Core.Entities.Tool", b =>
@@ -204,7 +204,7 @@ namespace Genomix.Infrastructure.Migrations
 
                     b.HasIndex("Status");
 
-                    b.ToTable("Tool");
+                    b.ToTable("Tools");
                 });
 
             modelBuilder.Entity("Genomix.Core.Entities.UploadSession", b =>
@@ -258,7 +258,7 @@ namespace Genomix.Infrastructure.Migrations
                     b.HasIndex("Username")
                         .IsUnique();
 
-                    b.ToTable("UserAccount");
+                    b.ToTable("UserAccounts");
                 });
 
             modelBuilder.Entity("Genomix.Core.Entities.FileRecord", b =>
