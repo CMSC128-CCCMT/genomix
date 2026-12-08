@@ -20,6 +20,14 @@ builder.Services.AddDbContext<GenomixDbContext>(options =>
         sqlite => sqlite.MigrationsAssembly("Genomix.Infrastructure")
     )
 );
+
+// configure the default Kestrel server to accept large data
+// sizes, up to 50 GB?
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.Limits.MaxRequestBodySize = 53_687_091_200; 
+});
+
 builder.Services.AddSingleton<IJobRunner, DockerJobRunner>();
 builder.Services.AddHostedService<JobWorker>();
 

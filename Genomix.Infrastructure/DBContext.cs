@@ -23,7 +23,7 @@ public class GenomixDbContext : DbContext
 
     public DbSet<Tool> Tool => Set<Tool>();
     public DbSet<JobOutput> JobOutput => Set<JobOutput>();
-
+    public DbSet<UploadSession> UploadSessions => Set<UploadSession>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -129,6 +129,7 @@ public class GenomixDbContext : DbContext
         b.Entity<UploadSession>(e =>
         {
             e.HasKey(x => x.UploadID);
+            e.Property(x => x.OriginalFileName);
         });
     }
 }

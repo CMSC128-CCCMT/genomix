@@ -1,3 +1,4 @@
+using Genomix.Core.Entities;
 using Genomix.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,9 +11,60 @@ internal static class FileEndpoints
 		var files = app.MapGroup("/api/files").WithTags("Files");
 		
 		/*
+		--->> POST endpoint at /api/files/uploads {r}
+		*/
+		// starts a new file upload
+		files.MapPost("/uploads", async (
+			FileUploadRequest request, 
+			GenomixDbContext db, 
+			CancellationToken cancellationToken
+		) =>
+		{
+			if (!await db.UserAccount.AnyAsync(
+				user => user.UserID == request.UploaderID,
+				cancellationToken
+			))
+			{
+				return Results.NotFound(new { message = "Uploader not found in database." });
+			}
+
+			var file = new FileRecord(
+				fileID			: Guid.NewGuid(),
+				producerID		: null,
+				uploaderID		: request.UploaderID,
+				originalFileName: request.FileContent.FileName,
+				serverPath		: "C:/dev/Genomix/TestData",
+				createdAt		: DateTime.Now,
+				format			: ".balls", // FIX: replace later
+				size			: 69, // FIX: replace later
+				checksum		: 0
+			);
+
+			return Results.Accepted(
+				// $"/api/jobs/{job.JobID}",
+				// new { job.JobID, job.Status, job.CreatedAt }
+			);
+		});
+
+
+		/*
+		--->> POST endpoint at /api/files/upload {o}
+		*/
+		// files.MapPut("/upload/{id:}", async (
+		// 	FileUploadRequest request, 
+		// 	GenomixDbContext db, 
+		// 	CancellationToken cancellationToken
+		// ) =>
+		// {}
+
+		
+		/*
 		--->> GET endpoint at /api/files {y}
 		*/
-		files.MapGet("", async (GenomixDbContext db, CancellationToken cancellationToken) =>
+		files.MapGet("", async (
+			GenomixDbContext db, 
+			CancellationToken cancellationToken
+		) =>
 		{
 			var results = await db.Files
 				.AsNoTracking()
@@ -62,7 +114,14 @@ public sealed record FileSummary(
 	Guid? ProducerID,
 	string OriginalFileName,
 	string Format,
-	int Size,
+	long Size,
 	int Checksum,
 	DateTime CreatedAt
+);
+
+
+public sealed record FileUploadRequest(
+	Guid UploaderID,
+	IFormFile FileContent,
+	Dictionary<string, object> Parameters
 );
