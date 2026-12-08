@@ -57,7 +57,7 @@ public sealed class FileSaveService : IFileSaveService
 			throw new ArgumentException("Uploader ID is required.", nameof(uploaderId));
 		}
 
-		if (!await _db.UserAccounts.AnyAsync(
+		if (!await _db.UserAccount.AnyAsync(
 			user => user.UserID == uploaderId,
 			cancellationToken))
 		{

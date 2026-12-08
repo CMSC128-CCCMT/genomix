@@ -38,7 +38,7 @@ public sealed class ToolInstallWorker : BackgroundService
 		await using (var scope = _scopeFactory.CreateAsyncScope())
 		{
 			var db = scope.ServiceProvider.GetRequiredService<GenomixDbContext>();
-			var pendingToolIds = await db.Tools
+			var pendingToolIds = await db.Tool
 				.Where(tool => tool.Status == InstallStatus.INSTALLING)
 				.Select(tool => tool.ToolID)
 				.ToListAsync(stoppingToken);
@@ -59,7 +59,7 @@ public sealed class ToolInstallWorker : BackgroundService
 	{
 		await using var scope = _scopeFactory.CreateAsyncScope();
 		var db = scope.ServiceProvider.GetRequiredService<GenomixDbContext>();
-		var tool = await db.Tools.SingleOrDefaultAsync(item => item.ToolID == toolId, cancellationToken);
+		var tool = await db.Tool.SingleOrDefaultAsync(item => item.ToolID == toolId, cancellationToken);
 		if (tool is null)
 		{
 			return;

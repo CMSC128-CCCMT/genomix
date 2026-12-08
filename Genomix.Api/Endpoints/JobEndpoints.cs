@@ -19,7 +19,7 @@ internal static class JobEndpoints
 			CancellationToken cancellationToken
 		) =>
 		{
-			if (!await db.UserAccounts.AnyAsync(
+			if (!await db.UserAccount.AnyAsync(
 				user => user.UserID == request.RequesterID,
 				cancellationToken
 			))
@@ -27,7 +27,7 @@ internal static class JobEndpoints
 				return Results.NotFound(new { message = "Requester not found." });
 			}
 
-			if (!await db.Tools.AnyAsync(
+			if (!await db.Tool.AnyAsync(
 				tool => tool.ToolID == request.ToolID,
 				cancellationToken
 			))

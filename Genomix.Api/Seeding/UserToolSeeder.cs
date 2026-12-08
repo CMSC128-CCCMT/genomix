@@ -41,16 +41,16 @@ public static class UserToolSeeder
 		var db = scope.ServiceProvider.GetRequiredService<GenomixDbContext>();
 
 		var userId = Guid.Parse("11111111-1111-1111-1111-111111111111");
-		if (!await db.UserAccounts.AnyAsync(user => user.UserID == userId))
+		if (!await db.UserAccount.AnyAsync(user => user.UserID == userId))
 		{
-			db.UserAccounts.Add(new UserAccount(userId, "test-user"));
+			db.UserAccount.Add(new UserAccount(userId, "test-user"));
 		}
 
 		var imageDigest = "sha256:7b8f85bb68da3a0905aa05f525bf41a5ac888844fcafcd3449427d3e88991a23";
 		var toolId = Guid.Parse("22222222-2222-2222-2222-222222222225");
-		if (!await db.Tools.AnyAsync(tool => tool.ToolID == toolId, cancellationToken))
+		if (!await db.Tool.AnyAsync(tool => tool.ToolID == toolId, cancellationToken))
 		{
-			db.Tools.Add(new Tool(
+			db.Tool.Add(new Tool(
 				toolID : toolId,
 				name : "Alpine test tool",
 				description : "Local test tool record",

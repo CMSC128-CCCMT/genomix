@@ -34,7 +34,7 @@ internal static class ToolEndpoints
 				InstallStatus.INSTALLING,
 				DateTime.UtcNow);
 
-			db.Tools.Add(tool);
+			db.Tool.Add(tool);
 			await db.SaveChangesAsync(cancellationToken);
 			installQueue.Enqueue(tool.ToolID);
 
@@ -52,7 +52,7 @@ internal static class ToolEndpoints
 		*/
 		tools.MapGet("", async (GenomixDbContext db, CancellationToken cancellationToken) =>
 		{
-			var results = await db.Tools
+			var results = await db.Tool
 				.AsNoTracking()
 				.OrderBy(tool => tool.Name)
 				.Select(tool => new ToolSummary(
@@ -74,7 +74,7 @@ internal static class ToolEndpoints
 		*/
 		tools.MapGet("/{id:guid}", async (Guid id, GenomixDbContext db, CancellationToken cancellationToken) =>
 		{
-			var result = await db.Tools
+			var result = await db.Tool
 				.AsNoTracking()
 				.Where(tool => tool.ToolID == id)
 				.Select(tool => new ToolSummary(

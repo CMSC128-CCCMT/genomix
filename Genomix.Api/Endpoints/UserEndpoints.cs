@@ -14,7 +14,7 @@ internal static class UserEndpoints
 		*/
 		users.MapGet("", async (GenomixDbContext db, CancellationToken cancellationToken) =>
 		{
-			var results = await db.UserAccounts
+			var results = await db.UserAccount
 				.AsNoTracking()
 				.OrderBy(user => user.Username)
 				.Select(user => new UserSummary(user.UserID, user.Username))
@@ -29,7 +29,7 @@ internal static class UserEndpoints
 		*/
 		users.MapGet("/{id:guid}", async (Guid id, GenomixDbContext db, CancellationToken cancellationToken) =>
 		{
-			var result = await db.UserAccounts
+			var result = await db.UserAccount
 				.AsNoTracking()
 				.Where(user => user.UserID == id)
 				.Select(user => new UserSummary(user.UserID, user.Username))
