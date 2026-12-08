@@ -27,12 +27,30 @@ internal static class JobEndpoints
 				return Results.NotFound(new { message = "Requester not found." });
 			}
 
-			if (!await db.Tool.AnyAsync(
+			var tool = await db.Tool.SingleOrDefaultAsync(
 				tool => tool.ToolID == request.ToolID,
 				cancellationToken
-			))
+			);
+			if (tool is null)
 			{
 				return Results.NotFound(new { message = "Tool not found." });
+			}
+
+			FileRecord? inputFile = null;
+			if (request.InputFileID is Guid inputFileId)
+			{
+				inputFile = await db.Files.SingleOrDefaultAsync(
+					file => file.FileID == inputFileId,
+					cancellationToken);
+				if (inputFile is null)
+				{
+					return Results.NotFound(new { message = "Input file not found." });
+				}
+
+				if (!tool.ImageReference.Contains("fastqc", StringComparison.OrdinalIgnoreCase))
+				{
+					return Results.BadRequest(new { message = "Uploaded-file runs currently require a FastQC tool." });
+				}
 			}
 
 			var job = new Job(
@@ -40,7 +58,7 @@ internal static class JobEndpoints
 				request.RequesterID,
 				request.ToolID,
 				request.Parameters ?? new Dictionary<string, object>(),
-				request.Arguments,
+				inputFile is null ? request.Arguments : "fastqc",
 				DateTime.UtcNow,
 				null,
 				null,
@@ -51,6 +69,10 @@ internal static class JobEndpoints
 			);
 
 			db.Jobs.Add(job);
+			if (inputFile is not null)
+			{
+				db.JobInputs.Add(new JobInput(Guid.NewGuid(), job.JobID, inputFile.FileID, "input"));
+			}
 			await db.SaveChangesAsync(cancellationToken);
 
 			return Results.Accepted(
@@ -111,6 +133,37 @@ internal static class JobEndpoints
 			return result is null ? (IResult)Results.NotFound() : Results.Ok(result);
 		}).WithName("GetJobById");
 
+		jobs.MapGet("/{id:guid}/outputs", async (
+			Guid id,
+			GenomixDbContext db,
+			CancellationToken cancellationToken) =>
+		{
+			var outputs = await db.JobOutput
+				.AsNoTracking()
+				.Where(output => output.JobID == id)
+				.Select(output => new JobOutputSummary(output.FileID, output.OutputName))
+				.ToListAsync(cancellationToken);
+
+			return Results.Ok(outputs);
+		}).WithName("GetJobOutputs");
+
+		jobs.MapGet("/{id:guid}/outputs/{fileId:guid}", async (
+			Guid id,
+			Guid fileId,
+			GenomixDbContext db,
+			CancellationToken cancellationToken) =>
+		{
+			var file = await db.JobOutput
+				.AsNoTracking()
+				.Where(output => output.JobID == id && output.FileID == fileId)
+				.Select(output => output.File)
+			.SingleOrDefaultAsync(cancellationToken);
+
+			return file is null || !File.Exists(file.ServerPath)
+				? (IResult)Results.NotFound()
+				: Results.File(file.ServerPath, "application/octet-stream", file.OriginalFileName);
+		}).WithName("DownloadJobOutput");
+
 
 		return app;
 	}
@@ -133,5 +186,8 @@ public sealed record CreateJobRequest(
 	Guid RequesterID,
 	Guid ToolID,
 	string Arguments,
-	Dictionary<string, object>? Parameters
+	Dictionary<string, object>? Parameters,
+	Guid? InputFileID = null
 );
+
+public sealed record JobOutputSummary(Guid FileID, string OutputName);
