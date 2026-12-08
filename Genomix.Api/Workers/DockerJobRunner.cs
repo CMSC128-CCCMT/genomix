@@ -86,7 +86,9 @@ public sealed class DockerJobRunner : IJobRunner
 		asynchronously create a container using the image as the
 		blueprint as intended
 		*/
-		string[] fullCommandArray = ["sh", "-c", job.CommandBody];
+		string[] fullCommandArray = job.Inputs.Count > 0
+			? ["fastqc", "--outdir", "/out", "/data/input"]
+			: ["sh", "-c", job.CommandBody];
 
 		var hostInputDir = @"C:\dev\Genomix\TestData"; 
 		var hostOutDir   = Path.GetFullPath(Path.Combine("jobs", job.JobID.ToString()));
@@ -103,11 +105,17 @@ public sealed class DockerJobRunner : IJobRunner
 				Name = $"genomix-job-{job.JobID:N}",
 				HostConfig = new HostConfig
 				{
-					Binds = new List<string>
-					{
-						$"{hostInputDir}:/data",
-						$"{hostOutDir}:/out"
-					}
+					Mounts = job.Inputs.Count > 0
+						? new List<Mount>
+						{
+							new() { Type = "bind", Source = job.Inputs.First().File.ServerPath, Target = "/data/input", ReadOnly = true },
+							new() { Type = "bind", Source = hostOutDir, Target = "/out" }
+						}
+						: new List<Mount>
+						{
+							new() { Type = "bind", Source = hostInputDir, Target = "/data" },
+							new() { Type = "bind", Source = hostOutDir, Target = "/out" }
+						}
 				}
 			},
 			cancellationToken
@@ -167,6 +175,21 @@ public sealed class DockerJobRunner : IJobRunner
 			waitResponse.StatusCode
 		);
 
+		try
+		{
+			var logLines = new List<string>();
+			await dockerClient.Containers.GetContainerLogsAsync(
+				container.ID,
+				new ContainerLogsParameters { ShowStdout = true, ShowStderr = true },
+				new InlineProgress<string>(logLines.Add),
+				cancellationToken);
+			await File.WriteAllLinesAsync(Path.Combine(hostOutDir, "run.log"), logLines, cancellationToken);
+		}
+		catch (Exception exception) when (exception is not OperationCanceledException)
+		{
+			_logger.LogWarning(exception, "Could not save logs for job {JobId}", job.JobID);
+		}
+
 		/*
 		note: we dont actually return any value from the Docker script, only
 		returning the container's status code to indicate if the job worked or not
@@ -176,5 +199,10 @@ public sealed class DockerJobRunner : IJobRunner
 		return new JobRunResult(container.ID, checked((int)waitResponse.StatusCode));
 
 
+	}
+
+	private sealed class InlineProgress<T>(Action<T> report) : IProgress<T>
+	{
+		public void Report(T value) => report(value);
 	}
 }
