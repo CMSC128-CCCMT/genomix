@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import './App.css'
 import { Navigate, Route, Routes, useNavigate, useSearchParams } from 'react-router-dom'
 import type { DragEvent } from 'react'
@@ -28,6 +28,23 @@ const initialWorkflows: Workflow[] = [
   { id: 1, name: 'Workflow 1', description: 'Example workflow' },
   { id: 2, name: 'Workflow 2', description: 'Example workflow' },
 ]
+
+const demoUploaderId = '11111111-1111-1111-1111-111111111111'
+const uploadChunkSize = 64 * 1024 * 1024
+
+type ApiFile = { fileID: string; originalFileName: string }
+type ApiTool = { toolID: string; name: string; imageReference: string; status: string }
+type ApiJob = { jobID: string; status: string; exitCode: number; errorMessage: string | null }
+type ApiOutput = { fileID: string; outputName: string }
+
+async function api<T>(url: string, options?: RequestInit): Promise<T> {
+  const response = await fetch(url, options)
+  if (!response.ok) {
+    const body = await response.text()
+    throw new Error(body || `Request failed (${response.status})`)
+  }
+  return response.status === 204 ? undefined as T : response.json() as Promise<T>
+}
 
 function WorkflowPreview() {
   return (
@@ -254,11 +271,116 @@ function EditorPage() {
   const [runDirectory, setRunDirectory] = useState('run-10292026-311')
   const [runMessage, setRunMessage] = useState('')
   const [workflowSearch, setWorkflowSearch] = useState('')
-  const [workflows, setWorkflows] = useState([
+  const [workflows] = useState([
     { id: 1, name: 'Workflow 1', tags: 'Tags', starred: false },
     { id: 2, name: 'Workflow 2', tags: 'Tags', starred: false },
   ])
   const [selectedWorkflowId, setSelectedWorkflowId] = useState<number | null>(1)
+  const [files, setFiles] = useState<ApiFile[]>([])
+  const [tools, setTools] = useState<ApiTool[]>([])
+  const [selectedFileId, setSelectedFileId] = useState('')
+  const [uploadMessage, setUploadMessage] = useState('')
+  const [apiMessage, setApiMessage] = useState('')
+  const [uploading, setUploading] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [activeJobId, setActiveJobId] = useState('')
+  const [job, setJob] = useState<ApiJob | null>(null)
+  const [outputs, setOutputs] = useState<ApiOutput[]>([])
+
+  useEffect(() => {
+    Promise.all([api<ApiFile[]>('/api/files'), api<ApiTool[]>('/api/tools')])
+      .then(([loadedFiles, loadedTools]) => {
+        setFiles(loadedFiles)
+        setTools(loadedTools)
+        setSelectedFileId(loadedFiles[0]?.fileID ?? '')
+      })
+      .catch((error: Error) => setApiMessage(error.message))
+  }, [])
+
+  useEffect(() => {
+    if (!activeJobId) return
+    let stopped = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const poll = async () => {
+      try {
+        const currentJob = await api<ApiJob>(`/api/jobs/${activeJobId}`)
+        if (stopped) return
+        setJob(currentJob)
+        if (currentJob.status === 'FINISHED' || currentJob.status === 'FAILED') {
+          setOutputs(await api<ApiOutput[]>(`/api/jobs/${activeJobId}/outputs`))
+          return
+        }
+      } catch (error) {
+        if (!stopped) setRunMessage(error instanceof Error ? error.message : 'Could not check job status.')
+      }
+      if (!stopped) timer = setTimeout(poll, 2000)
+    }
+    void poll()
+    return () => { stopped = true; clearTimeout(timer) }
+  }, [activeJobId])
+
+  async function uploadFile(file: File) {
+    setUploading(true)
+    setUploadMessage(`Uploading ${file.name}…`)
+    try {
+      const sessions = await api<Array<{ uploadID: string; uploaderID: string; originalFileName: string; fileSize: number; expiredAt: string | null; status: string }>>('/api/files/uploads')
+      const existingSession = sessions.find(item =>
+        item.uploaderID === demoUploaderId &&
+        item.originalFileName === file.name &&
+        item.fileSize === file.size &&
+        item.status === 'ACTIVE' &&
+        (!item.expiredAt || Date.parse(item.expiredAt) > Date.now()),
+      )
+      const session = existingSession
+        ? { uploadID: existingSession.uploadID, chunkSize: uploadChunkSize, chunkCount: Math.ceil(file.size / uploadChunkSize) }
+        : await api<{ uploadID: string; chunkCount: number; chunkSize: number }>(
+          '/api/files/uploads',
+          { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ UploaderID: demoUploaderId, FileName: file.name, FileSize: file.size }) },
+        )
+      const missing = await api<{ missingChunks: number[] }>(`/api/files/uploads/${session.uploadID}/missing-chunks?uploaderId=${demoUploaderId}`)
+      for (const index of missing.missingChunks) {
+        const start = index * session.chunkSize
+        const chunk = file.slice(start, Math.min(start + session.chunkSize, file.size))
+        await api<void>(`/api/files/uploads/${session.uploadID}/chunks/${index}?uploaderId=${demoUploaderId}`, {
+          method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: chunk,
+        })
+      }
+      const uploaded = await api<ApiFile>(`/api/files/uploads/${session.uploadID}/complete?uploaderId=${demoUploaderId}`, { method: 'POST' })
+      setFiles(current => [uploaded, ...current])
+      setSelectedFileId(uploaded.fileID)
+      setUploadMessage(`Uploaded ${uploaded.originalFileName}.`)
+    } catch (error) {
+      setUploadMessage(error instanceof Error ? error.message : 'Upload failed.')
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  async function runFastQc() {
+    const selectedFile = files.find(file => file.fileID === selectedFileId)
+    const fastQc = tools.find(tool => tool.imageReference.toLowerCase().includes('fastqc'))
+    if (!selectedFile || !fastQc) {
+      setRunMessage(!selectedFile ? 'Upload or select an input file first.' : 'No FastQC tool is configured in the API.')
+      return
+    }
+
+    setSubmitting(true)
+    setRunMessage('Submitting FastQC job…')
+    setJob(null)
+    setOutputs([])
+    try {
+      const created = await api<{ jobID: string }>('/api/jobs', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ RequesterID: demoUploaderId, ToolID: fastQc.toolID, Arguments: '', Parameters: {}, InputFileID: selectedFile.fileID }),
+      })
+      setActiveJobId(created.jobID)
+      setRunMessage(`Job ${created.jobID} queued.`)
+    } catch (error) {
+      setRunMessage(error instanceof Error ? error.message : 'Could not submit job.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
 
   const filteredWorkflows = workflows.filter((workflow) =>
     workflow.name.toLowerCase().includes(workflowSearch.trim().toLowerCase()),
@@ -370,6 +492,26 @@ function EditorPage() {
       </section>
 
       <aside className="editor-tools">
+        <section className="upload-panel">
+          <h2>Input file</h2>
+          <input
+            aria-label="Upload FASTQ file"
+            type="file"
+            accept=".fastq,.fastq.gz,.fq,.fq.gz"
+            disabled={uploading}
+            onChange={(event) => {
+              const file = event.currentTarget.files?.[0]
+              if (file) void uploadFile(file)
+              event.currentTarget.value = ''
+            }}
+          />
+          <label htmlFor="input-file-select">Choose uploaded file</label>
+          <select id="input-file-select" value={selectedFileId} onChange={event => setSelectedFileId(event.target.value)}>
+            <option value="">Select a file</option>
+            {files.map(file => <option key={file.fileID} value={file.fileID}>{file.originalFileName}</option>)}
+          </select>
+          <p role="status">{uploadMessage || apiMessage}</p>
+        </section>
         <h2>Tools</h2>
 
         <input
@@ -411,11 +553,16 @@ function EditorPage() {
           />
           <button
             type="button"
-            onClick={() => setRunMessage(`Ready to run in “${runDirectory}”.`)}
+            disabled={submitting || uploading}
+            onClick={() => void runFastQc()}
           >
             ▶ Run Pipeline
           </button>
-          <p role="status">{runMessage}</p>
+          <p role="status">{job ? `FastQC ${job.status.toLowerCase()}${job.status === 'FINISHED' ? ` (exit ${job.exitCode})` : ''}` : runMessage}</p>
+          {job?.status === 'FAILED' && <p>{job.errorMessage || `Exited with code ${job.exitCode}.`}</p>}
+          {outputs.map(output => (
+            <a key={output.fileID} href={`/api/jobs/${job?.jobID}/outputs/${output.fileID}`} download={output.outputName}>{output.outputName}</a>
+          ))}
         </section>
       </aside>
     </main>
