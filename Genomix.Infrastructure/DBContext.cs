@@ -129,6 +129,7 @@ public class GenomixDbContext : DbContext
         b.Entity<UploadSession>(e =>
         {
             e.HasKey(x => x.UploadID);
+            e.ToTable("UploadSession");
             e.Property(x => x.OriginalFileName);
         });
     }

@@ -3,6 +3,7 @@ using Genomix.Core.Entities;
 using Genomix.Api.Endpoints;
 using Genomix.Infrastructure;
 using Genomix.Api.Seeding;
+using Genomix.Api.Services;
 using Genomix.Api.Workers;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,6 +30,8 @@ builder.WebHost.ConfigureKestrel(options =>
 });
 
 builder.Services.AddSingleton<IJobRunner, DockerJobRunner>();
+builder.Services.AddScoped<IFileSaveService, FileSaveService>();
+builder.Services.AddSingleton<IStorageService, LocalStorageService>();
 builder.Services.AddHostedService<JobWorker>();
 
 

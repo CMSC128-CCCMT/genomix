@@ -1,33 +1,30 @@
-using Genomix.Api.Endpoints;
 using Genomix.Core.Entities;
-using Genomix.Infrastructure;
 
 namespace Genomix.Api.Services;
 
 public interface IFileSaveService
 {
-	public Task<UploadSession> StartFileSaveAsync(
+	Task<UploadSession> StartFileSaveAsync(
 		Guid uploaderId,
 		string fileName,
 		long fileSize,
-		CancellationToken cancellationToken
-	);
+		CancellationToken cancellationToken);
 
-	public Task SaveChunkAsync(
-		Guid uploaderId, 
+	Task SaveChunkAsync(
+		Guid uploadId,
+		Guid uploaderId,
 		int index,
 		Stream content,
 		long contentLength,
-		CancellationToken cancellationToken
-	);
+		CancellationToken cancellationToken);
 
-	public Task<IReadOnlyList<int>> GetMissingChunks(
+	Task<IReadOnlyList<int>> GetMissingChunksAsync(
 		Guid uploadId,
-		CancellationToken cancellationToken
-	);
-	
-	public Task<FileRecord> CompleteUploadAsync(
+		Guid uploaderId,
+		CancellationToken cancellationToken);
+
+	Task<FileRecord> CompleteUploadAsync(
 		Guid uploadId,
-		CancellationToken cancellationToken
-	);
+		Guid uploaderId,
+		CancellationToken cancellationToken);
 }

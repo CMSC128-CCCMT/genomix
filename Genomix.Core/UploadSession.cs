@@ -3,7 +3,8 @@ namespace Genomix.Core.Entities;
 public enum Status
 {
 	ACTIVE,
-	EXPIRED
+	EXPIRED,
+	COMPLETED
 }
 
 public class UploadSession
