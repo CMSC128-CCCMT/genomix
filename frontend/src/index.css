@@ -1,15 +1,20 @@
-/* Palette taken from the wireframe */
+/* One palette for the whole app: grey surfaces, light blue for inputs/actions, green for tools */
 :root {
-  --canvas: #e6e6e6;      /* grey app background */
+  --canvas: #eef0f3;        /* app background */
   --surface: #ffffff;
-  --tint: #ffe0e0;        /* pink main area */
-  --tint-line: #f2b8b8;
-  --blue: #b3e0ff;        /* card / node headers */
-  --blue-deep: #0b5cab;   /* avatar, primary button */
-  --rail-active: #a89494; /* selected sidebar item */
-  --ink: #1a1a1a;
-  --error: #c62828;
-  --radius: 10px;
+  --tint: #f6f7f9;          /* main area */
+  --tint-line: #d9dfe6;     /* faint grid / dividers */
+  --line: #c5ccd6;          /* borders */
+  --hover: #eaf1f8;
+  --blue: #d8e7f5;          /* headers, selected items */
+  --blue-deep: #2f6aa3;     /* primary buttons, avatar, links */
+  --blue-deep-hover: #25577f;
+  --green: #d9eddf;
+  --rail-active: #d8e7f5;
+  --ink: #1f2933;
+  --muted: #5f6b7a;
+  --error: #b3261e;
+  --radius: 8px;
   font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--ink);
 }
@@ -22,80 +27,106 @@ button { font: inherit; cursor: pointer; }
 /* Login (standalone, no sidebar) */
 .login { min-height: 100%; display: grid; place-items: center; background: var(--tint); padding: 1rem; }
 .login-card {
-  width: min(360px, 100%); background: var(--surface); border: 2px solid var(--ink);
-  border-radius: var(--radius); padding: 1.75rem; display: flex; flex-direction: column; gap: .4rem;
+  width: min(360px, 100%); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 12px; padding: 1.75rem; display: flex; flex-direction: column; gap: .4rem;
+  box-shadow: 0 4px 16px rgba(31,41,51,.08);
 }
 .login-card h1 { margin: 0; font-size: 1.75rem; }
-.login-sub { margin: 0 0 1rem; }
+.login-sub { margin: 0 0 1rem; color: var(--muted); }
 .login-card label { font-size: .9rem; font-weight: 600; }
-.login-card input { padding: .6rem .7rem; border: 2px solid var(--ink); border-radius: 8px; font: inherit; }
+.login-card input { padding: .6rem .7rem; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
 .field-error { min-height: 1.2em; margin: 0; color: var(--error); font-size: .8rem; }
 .login-card button {
-  margin-top: .5rem; padding: .65rem; border: 0; border-radius: 8px;
+  margin-top: .5rem; padding: .65rem; border: 0; border-radius: 6px;
   background: var(--blue-deep); color: #fff; font-weight: 600;
 }
+.login-card button:hover:not(:disabled) { background: var(--blue-deep-hover); }
 .login-card button:disabled { opacity: .6; cursor: default; }
 
 /* App shell: rail | optional panel | main */
 .shell { display: flex; height: 100%; }
 .rail {
-  width: 76px; flex: none; background: var(--surface); border-right: 2px solid var(--ink);
+  width: 76px; flex: none; background: var(--surface); border-right: 1px solid var(--line);
   display: flex; flex-direction: column; align-items: stretch; padding: .5rem 0; gap: .25rem;
 }
 .rail-item {
   border: 0; background: none; padding: .7rem 0; display: flex; flex-direction: column;
-  align-items: center; gap: .2rem; font-size: .75rem; color: var(--ink);
+  align-items: center; gap: .2rem; font-size: .75rem; color: var(--muted);
 }
-.rail-item.active { background: var(--rail-active); }
+.rail-item:hover { background: var(--hover); color: var(--ink); }
+.rail-item.active { background: var(--rail-active); color: var(--blue-deep); font-weight: 600; box-shadow: inset 3px 0 0 var(--blue-deep); }
 .avatar {
   margin: auto auto .5rem; width: 40px; height: 40px; border-radius: 50%; border: 0;
   background: var(--blue-deep); color: #fff; font-weight: 700;
 }
+.avatar:hover { background: var(--blue-deep-hover); }
 .side-panel {
-  width: 260px; flex: none; background: var(--surface); border-right: 2px solid var(--ink);
+  width: 260px; flex: none; background: var(--surface); border-right: 1px solid var(--line);
   padding: 1rem; display: flex; flex-direction: column; gap: .75rem; overflow-y: auto;
 }
 .panel-head { display: flex; justify-content: space-between; align-items: center; }
 .panel-head h2 { margin: 0; font-size: 1.25rem; }
-.icon-btn { border: 0; background: none; font-size: 1.5rem; line-height: 1; }
+.icon-btn {
+  width: 32px; height: 32px; display: grid; place-items: center; padding: 0;
+  border: 1px solid var(--blue-deep); border-radius: 6px; background: var(--surface);
+  color: var(--blue-deep); font-size: 1.4rem; line-height: 1;
+}
+.icon-btn:hover:not(:disabled) { background: var(--hover); }
 .icon-btn:disabled { opacity: .4; cursor: default; }
-.panel-search { padding: .5rem .6rem; border: 2px solid var(--ink); border-radius: 8px; font: inherit; }
-.panel-empty { margin: 0; font-size: .9rem; opacity: .7; }
+.panel-search { padding: .5rem .6rem; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+.panel-empty { margin: 0; font-size: .9rem; color: var(--muted); }
 .wf-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .6rem; }
-.wf-list li { border: 2px solid var(--ink); border-radius: var(--radius); padding: .6rem .7rem; display: flex; flex-direction: column; gap: .5rem; }
-.wf-tags { font-size: .8rem; }
+.wf-list li { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: .6rem .7rem; display: flex; flex-direction: column; gap: .5rem; }
+.wf-list li:hover { border-color: var(--blue-deep); }
+.wf-tags { font-size: .8rem; color: var(--muted); }
 
 /* Main area */
-.main { flex: 1; 
-  min-width: 0; 
-  background: var(--tint); 
-  overflow: auto; padding: 
-  1.5rem; 
-  }
+.main { flex: 1; min-width: 0; background: var(--tint); overflow: auto; padding: 1.5rem; }
 .main--flush { padding: 0; overflow: hidden; }
 .placeholder { height: 100%; display: grid; place-content: center; text-align: center; }
 .placeholder h2 { margin: 0 0 .25rem; }
-.placeholder p { margin: 0; opacity: .7; }
+.placeholder p { margin: 0; color: var(--muted); }
+
+/* Workflow cards */
 .cards { display: flex; flex-wrap: wrap; gap: 1.5rem; }
 .wf-card {
-  width: 300px; background: var(--blue); border: 2px solid var(--ink); border-radius: 14px;
-  padding: .8rem; display: flex; flex-direction: column; gap: .6rem;
+  width: 260px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+  padding: .75rem; display: flex; flex-direction: column; gap: .75rem;
 }
-.wf-card h2 { margin: 0; font-size: 1.5rem; font-weight: 500; }
+.wf-card:hover { border-color: var(--blue-deep); box-shadow: 0 2px 8px rgba(31,41,51,.08); }
+.wf-card-foot { display: flex; align-items: center; justify-content: space-between; gap: .5rem; min-height: 32px; }
+.wf-card h2 { margin: 0; font-size: 1rem; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .wf-preview {
-  height: 140px; background-color: #fff; border: 1px solid var(--ink);
+  height: 140px; background-color: #fafbfc; border: 1px solid var(--line); border-radius: 8px;
   background-image:
-    linear-gradient(var(--tint-line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--tint-line) 1px, transparent 1px);
-  background-size: 14px 14px;
+    linear-gradient(var(--tint-line) .5px, transparent .5px),
+    linear-gradient(90deg, var(--tint-line) .5px, transparent .5px);
+  background-size: 16px 16px;
 }
+.wf-preview svg { display: block; width: 100%; height: 100%; }
+.wf-preview-empty { height: 100%; display: grid; place-items: center; color: var(--muted); font-size: .85rem; }
+/* Blank workflow card */
+.wf-card-new { border-style: dashed; background: transparent; }
+.wf-card-new:hover { box-shadow: none; background: var(--surface); }
+.wf-new {
+  height: 140px; width: 100%; display: grid; place-items: center;
+  border: 0; border-radius: 8px; background: var(--hover); color: var(--blue-deep);
+}
+.wf-new:hover { background: var(--blue); }
+.wf-new-plus { font-size: 3.5rem; line-height: 1; }
+
+/* Workflow card actions */
 .wf-edit {
-  align-self: flex-end; background: var(--surface); border: 1px solid var(--ink);
-  border-radius: 6px; padding: .25rem .8rem;
+  flex: none; min-height: 32px; padding: 0 1rem; border: 1px solid var(--blue-deep); border-radius: 6px;
+  background: var(--blue-deep); color: #fff; font-weight: 600;
 }
-.wf-edit:disabled { opacity: .6; cursor: default; }
+.wf-edit:hover:not(:disabled) { background: var(--blue-deep-hover); border-color: var(--blue-deep-hover); }
+.wf-edit:disabled { opacity: .5; cursor: default; }
+/* Workflow list action alignment */
+.wf-list .wf-edit { align-self: flex-end; }
 
 @media (max-width: 640px) {
   .side-panel { width: 200px; }
   .main { padding: 1rem; }
+  .wf-card { width: 100%; }
 }

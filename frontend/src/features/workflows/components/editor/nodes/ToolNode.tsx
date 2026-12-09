@@ -10,7 +10,7 @@ export default function ToolNode({ id, data, selected }: NodeProps<ToolFlowNode>
   const tool = getTool(data.toolId)
 
   return (
-    <div className={`wf-node${selected ? ' selected' : ''}`}>
+    <div className={`wf-node wf-node-tool${selected ? ' selected' : ''}`}>
       <div className="wf-node-head">
         <span className="wf-node-title">{data.step}: {tool?.name ?? 'Unknown tool'}</span>
         <button className="nodrag wf-icon-btn" onClick={() => removeNode(id)} title="Remove" aria-label="Remove node">✕</button>
@@ -18,8 +18,10 @@ export default function ToolNode({ id, data, selected }: NodeProps<ToolFlowNode>
       {tool?.inputs.map((p) => (
         <div key={p.id} className="wf-port wf-port-in">
           <Handle type="target" position={Position.Left} id={p.id} />
-          <span>{p.label}</span>
-          <small title={`Accepts ${formatList(p.formats)}`}>{formatList(p.formats)}</small>
+          <div className="wf-port-text" title={`Accepts ${formatList(p.formats)}`}>
+            <span className="wf-port-label">{p.label}</span>
+            <span className="wf-port-fmt">Accepts: {formatList(p.formats)}</span>
+          </div>
         </div>
       ))}
       {tool?.outputs.map((p) => (
@@ -30,7 +32,10 @@ export default function ToolNode({ id, data, selected }: NodeProps<ToolFlowNode>
               checked={data.checkedOutputs.includes(p.id)}
               onChange={() => toggleOutput(id, p.id)}
             />
-            <span>{p.label} ({formatList(p.formats)})</span>
+            <span className="wf-port-text">
+              <span className="wf-port-label">{p.label}</span>
+              <span className="wf-port-fmt">Format: {formatList(p.formats)}</span>
+            </span>
           </label>
           <Handle type="source" position={Position.Right} id={p.id} />
         </div>
