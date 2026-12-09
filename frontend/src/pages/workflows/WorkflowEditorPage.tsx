@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useBlocker, useLocation, useParams } from 'react-router-dom'
+import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { Link, useBlocker, useLocation, useParams } from 'react-router-dom'
 import {
   ReactFlowProvider, useEdgesState, useNodesState,
   type Connection, type Edge, type NodeChange,
@@ -13,6 +13,7 @@ import FilesPanel from '../../features/workflows/components/editor/FilesPanel'
 import ToolkitPanel from '../../features/workflows/components/editor/ToolkitPanel'
 import RunPanel from '../../features/workflows/components/editor/RunPanel'
 import { EditorActionsContext } from '../../features/workflows/components/editor/EditorContext'
+import { WorkflowUnsavedContext } from '../../features/workflows/WorkflowUnsavedContext'
 import { getTool } from '../../features/workflows/components/editor/dummyTools'
 import { fileMatchesFormats, formatList, formatsCompatible } from '../../features/workflows/components/editor/formats'
 import { loadWorkflow, saveWorkflow, serialize } from '../../features/workflows/components/editor/mockStore'
@@ -68,7 +69,8 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
   const snapshot = useMemo(() => JSON.stringify(serialize(name, nodes, edges)), [name, nodes, edges])
   const [savedSnapshot, setSavedSnapshot] = useState(snapshot)
   const dirty = snapshot !== savedSnapshot
-  const blocker = useBlocker(dirty)
+  const workflowUnsaved = useContext(WorkflowUnsavedContext)
+  const blocker = useBlocker(dirty && !workflowUnsaved.allowLogout)
   const leaveDialog = useRef<HTMLDialogElement>(null)
   const keepEditing = () => {
     if (blocker.state === 'blocked') blocker.reset()
@@ -78,6 +80,10 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
   }
 
   const uploading = Object.values(uploads).some((u) => u.status === 'uploading')
+
+  useLayoutEffect(() => {
+    workflowUnsaved.setUnsaved(dirty || uploading)
+  }, [dirty, uploading, workflowUnsaved.setUnsaved])
 
   useEffect(() => {
     const dialog = leaveDialog.current
@@ -241,11 +247,16 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
 
         <section className="wf-center">
           <header className="wf-bar">
-            <label className="wf-name">
-              <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Workflow name" />
-              {dirty && <span className="wf-unsaved" aria-live="polite">Unsaved changes</span>}
-              <span aria-hidden>✎</span>
-            </label>
+            <div className="wf-bar-start">
+              <Link to="/workflows" className="wf-back" aria-label="Back to workflow selection">
+                <span aria-hidden="true">←</span> Workflows
+              </Link>
+              <label className="wf-name">
+                <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Workflow name" />
+                {dirty && <span className="wf-unsaved" aria-live="polite">Unsaved changes</span>}
+                <span aria-hidden>✎</span>
+              </label>
+            </div>
             <button className="wf-save" onClick={save}>Save</button>
           </header>
           <EditorCanvas
