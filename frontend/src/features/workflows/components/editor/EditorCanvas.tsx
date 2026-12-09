@@ -54,7 +54,7 @@ export default function EditorCanvas(p: Props) {
         minZoom={0.3}
         fitView
       >
-        <Background variant={BackgroundVariant.Lines} gap={24} color="#f2b8b8" />
+        <Background variant={BackgroundVariant.Lines} gap={10} color="#dee6f1" />
         <Controls showInteractive={false} />
       </ReactFlow>
 
