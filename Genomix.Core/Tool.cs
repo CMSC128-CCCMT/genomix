@@ -23,8 +23,8 @@ public class Tool
 	public InstallStatus Status { get; set; }
 	public DateTime InstalledAt { get; set; }
 	public ICollection<Job> Jobs { get; set; }
-	public List<string> InputFormats { get; set; }
-	public List<string> OutputFormats { get; set; }
+	public List<ToolPort> InputPorts { get; set; }
+	public List<ToolPort> OutputPorts { get; set; }
 	public string Command { get; set; }
 	public ICollection<WorkflowNode> WorkflowNodes { get; set; }
 
@@ -36,8 +36,8 @@ public class Tool
 		string imageReference,
 		InstallStatus status,
 		DateTime installedAt,
-		List<string> inputFormats,
-		List<string> outputFormats,
+		List<ToolPort> inputPorts,
+		List<ToolPort> outputPorts,
 		string command
 	)
 	{
@@ -49,8 +49,8 @@ public class Tool
 		Status = status;
 		InstalledAt = installedAt;
 		Jobs = [];
-		InputFormats = inputFormats;
-		OutputFormats = outputFormats;
+		InputPorts = inputPorts;
+		OutputPorts = outputPorts;
 		Command = command;
 		WorkflowNodes = [];
 	}

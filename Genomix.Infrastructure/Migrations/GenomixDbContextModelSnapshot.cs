@@ -242,7 +242,7 @@ namespace Genomix.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("InputFormats")
+                    b.Property<string>("InputPorts")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
@@ -254,7 +254,7 @@ namespace Genomix.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("OutputFormats")
+                    b.Property<string>("OutputPorts")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
@@ -386,9 +386,6 @@ namespace Genomix.Infrastructure.Migrations
                 {
                     b.Property<Guid>("WorkflowNodeID")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("CommandOverride")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid?>("FileID")
