@@ -5,6 +5,7 @@ import AppShell from './layouts/AppShell'
 import LoginPage from './pages/LoginPage'
 import WorkflowsIndexPage from './pages/workflows/WorkflowsIndexPage'
 import WorkflowEditorPage from './pages/workflows/WorkflowEditorPage'
+import UploadsPage from './pages/UploadsPage'
 
 function AppProviders() {
   return (
@@ -25,6 +26,7 @@ const router = createBrowserRouter([
             { path: '/', element: <Navigate to="/workflows" replace /> },
             { path: '/workflows', element: <WorkflowsIndexPage /> },
             { path: '/workflows/:workflowId', element: <WorkflowEditorPage /> },
+            { path: '/uploads', element: <UploadsPage /> },
           ],
         }],
       },

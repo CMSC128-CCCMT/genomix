@@ -28,6 +28,11 @@ export default function Sidebar({ compact = false, onLogout }: Props) {
         <span className="rail-label">Workflows</span>
       </NavLink>
 
+      <NavLink to="/uploads" className={({ isActive }) => `rail-item${isActive ? ' active' : ''}`} title="Uploads">
+        {icon('M12 16V4m0 0L7 9m5-5 5 5M5 14v5h14v-5')}
+        <span className="rail-label">Uploads</span>
+      </NavLink>
+
       <div className="rail-user">
         <span className="avatar" aria-hidden="true">{user?.username.charAt(0).toUpperCase()}</span>
         <span className="rail-label rail-user-name" title={user?.username}>{user?.username}</span>

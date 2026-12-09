@@ -89,6 +89,33 @@ button { font: inherit; cursor: pointer; }
 .workflows-eyebrow { margin: 0 0 .4rem; color: var(--blue-deep); font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .workflows-search { flex: none; width: min(280px, 100%); padding: .6rem .75rem; border: 1px solid var(--line); border-radius: 6px; font: inherit; background: var(--surface); }
 .workflows-none { margin: 1rem 0 0; color: var(--muted); }
+
+/* Uploads page */
+.uploads-page { max-width: 840px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.5rem; }
+.uploads-library { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.uploads-toolbar { display: flex; align-items: center; gap: .75rem; padding: 1rem 1.25rem; border-bottom: 1px solid var(--line); }
+.uploads-toolbar > div { flex: 1; min-width: 0; }
+.uploads-toolbar h2 { margin: 0; font-size: 1rem; }
+.uploads-toolbar p { margin: .2rem 0 0; color: var(--muted); font-size: .85rem; }
+.uploads-file-input { display: none; }
+.uploads-button { min-height: 38px; }
+.uploads-progress { display: grid; grid-template-columns: minmax(0, 1fr) minmax(100px, 2fr) auto; align-items: center; gap: .75rem; padding: .8rem 1.25rem; border-bottom: 1px solid var(--line); color: var(--muted); font-size: .85rem; }
+.uploads-progress span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.uploads-progress progress { width: 100%; accent-color: var(--blue-deep); }
+.uploads-list { list-style: none; margin: 0; padding: 0; }
+.uploads-row { display: flex; align-items: center; gap: .85rem; padding: .85rem 1.25rem; border-bottom: 1px solid var(--tint-line); }
+.uploads-row:last-child { border-bottom: 0; }
+.uploads-file-icon { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 8px; background: var(--blue); color: var(--blue-deep); }
+.uploads-file-icon svg { width: 21px; height: 21px; }
+.uploads-file-details { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: .2rem; }
+.uploads-file-details strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .92rem; }
+.uploads-file-details span, .uploads-date { color: var(--muted); font-size: .82rem; }
+.uploads-date { flex: none; }
+.uploads-message { margin: 0; padding: 1.5rem 1.25rem; color: var(--muted); }
+.uploads-error { color: var(--error); }
+.uploads-retry { padding: .4rem .7rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--ink); }
+.uploads-retry:hover { background: var(--hover); }
+
 .workflow-guide { padding: 1rem 1.25rem; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 .workflow-guide h2 { margin: 0 0 .75rem; font-size: 1.1rem; }
 .workflow-guide ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
@@ -139,4 +166,9 @@ button { font: inherit; cursor: pointer; }
   .workflows-search { width: 100%; }
   .wf-card { width: 100%; }
   .workflow-guide ol { grid-template-columns: 1fr; }
+  .uploads-toolbar { flex-wrap: wrap; }
+  .uploads-button { flex: none; }
+  .uploads-progress { grid-template-columns: minmax(0, 1fr) auto; }
+  .uploads-progress progress { grid-column: 1 / -1; grid-row: 2; }
+  .uploads-date { font-size: .75rem; }
 }
