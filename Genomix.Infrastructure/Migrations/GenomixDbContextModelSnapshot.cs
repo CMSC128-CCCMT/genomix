@@ -173,6 +173,10 @@ namespace Genomix.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Command")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasColumnType("TEXT");
@@ -187,12 +191,20 @@ namespace Genomix.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("InputFormats")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("InstalledAt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OutputFormats")
+                        .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Status")
@@ -259,6 +271,81 @@ namespace Genomix.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("UserAccounts");
+                });
+
+            modelBuilder.Entity("Genomix.Core.Entities.Workflow", b =>
+                {
+                    b.Property<Guid>("WorkflowID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ModifiedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("WorkflowID");
+
+                    b.ToTable("Workflows");
+                });
+
+            modelBuilder.Entity("Genomix.Core.Entities.WorkflowEdge", b =>
+                {
+                    b.Property<Guid>("WorkflowEdgeID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("DestinationNodeID")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("SourceNodeID")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("WorkflowID")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("WorkflowEdgeID");
+
+                    b.HasIndex("DestinationNodeID");
+
+                    b.HasIndex("SourceNodeID");
+
+                    b.HasIndex("WorkflowID", "SourceNodeID", "DestinationNodeID");
+
+                    b.ToTable("WorkflowEdges");
+                });
+
+            modelBuilder.Entity("Genomix.Core.Entities.WorkflowNode", b =>
+                {
+                    b.Property<Guid>("WorkflowNodeID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PosX")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PosY")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("ToolID")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("WorkflowID")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("WorkflowNodeID");
+
+                    b.HasIndex("ToolID");
+
+                    b.HasIndex("WorkflowID");
+
+                    b.ToTable("WorkflowNodes");
                 });
 
             modelBuilder.Entity("Genomix.Core.Entities.FileRecord", b =>
@@ -328,6 +415,52 @@ namespace Genomix.Infrastructure.Migrations
                     b.Navigation("Job");
                 });
 
+            modelBuilder.Entity("Genomix.Core.Entities.WorkflowEdge", b =>
+                {
+                    b.HasOne("Genomix.Core.Entities.WorkflowNode", "Destination")
+                        .WithMany()
+                        .HasForeignKey("DestinationNodeID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Genomix.Core.Entities.WorkflowNode", "Source")
+                        .WithMany()
+                        .HasForeignKey("SourceNodeID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Genomix.Core.Entities.Workflow", "Workflow")
+                        .WithMany("Edges")
+                        .HasForeignKey("WorkflowID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Destination");
+
+                    b.Navigation("Source");
+
+                    b.Navigation("Workflow");
+                });
+
+            modelBuilder.Entity("Genomix.Core.Entities.WorkflowNode", b =>
+                {
+                    b.HasOne("Genomix.Core.Entities.Tool", "Tool")
+                        .WithMany("WorkflowNodes")
+                        .HasForeignKey("ToolID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Genomix.Core.Entities.Workflow", "Workflow")
+                        .WithMany("Nodes")
+                        .HasForeignKey("WorkflowID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Tool");
+
+                    b.Navigation("Workflow");
+                });
+
             modelBuilder.Entity("Genomix.Core.Entities.FileRecord", b =>
                 {
                     b.Navigation("JobInputs");
@@ -347,11 +480,20 @@ namespace Genomix.Infrastructure.Migrations
             modelBuilder.Entity("Genomix.Core.Entities.Tool", b =>
                 {
                     b.Navigation("Jobs");
+
+                    b.Navigation("WorkflowNodes");
                 });
 
             modelBuilder.Entity("Genomix.Core.Entities.UserAccount", b =>
                 {
                     b.Navigation("StartedJobs");
+                });
+
+            modelBuilder.Entity("Genomix.Core.Entities.Workflow", b =>
+                {
+                    b.Navigation("Edges");
+
+                    b.Navigation("Nodes");
                 });
 #pragma warning restore 612, 618
         }

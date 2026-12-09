@@ -95,11 +95,12 @@ $body = @{
 
 ...then
 
-Invoke-RestMethod ` 
->>   -Method Post `
->>   -Uri "http://localhost:5222/api/jobs" `
->>   -ContentType "application/json" `
->>   -Body $body
+. { Invoke-RestMethod `
+-Method Post `
+-Uri "http://localhost:5222/api/jobs" `
+-ContentType "application/json" `
+-Body $body
+}
 
 --------------------------------------------------------------------------------
 ### check if a migration is necessary
@@ -111,3 +112,19 @@ dotnet ef migrations has-pending-model-changes --project Genomix.Infrastructure/
 command:
 dotnet ef migrations add {{migration_name}} --project Genomix.Infrastructure/Genomix.Infrastructure.csproj --startup-project Genomix.Api/Genomix.Api.csproj --context GenomixDbContext --configuration Release
 
+--------------------------------------------------------------------------------
+### test the workflow API endpoints
+
+* add a new workflow with <name>
+$body = @{
+  name = "computah, spawn a creeper"
+  } | ConvertTo-Json
+
+...then
+
+. { Invoke-RestMethod `
+-Method Post `
+-Uri "http://localhost:5222/api/workflows" `
+-ContentType "application/json" `
+-Body $body
+}

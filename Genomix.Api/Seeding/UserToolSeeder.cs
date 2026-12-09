@@ -57,7 +57,10 @@ public static class UserToolSeeder
 				imageDigest : imageDigest,
 				imageReference : "biocontainers/fastqc:v0.11.9_cv8",
 				status : InstallStatus.NOT_INSTALLED,
-				installedAt : DateTime.UtcNow
+				installedAt : DateTime.UtcNow,
+				inputFormats : [".fastq"],
+				outputFormats : [".html", ".txt"],
+				command : "fastqc [[file]]"
 			));
 		}
 
