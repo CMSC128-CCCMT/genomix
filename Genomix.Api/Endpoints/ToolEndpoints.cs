@@ -50,6 +50,7 @@ internal static class ToolEndpoints
 			});
 		}).WithName("InstallTool");
 		
+		
 		/*
 		--->> GET endpoint at /api/tools/ {v}
 		*/

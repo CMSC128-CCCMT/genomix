@@ -9,6 +9,7 @@ public static class ResourceEndpoints
 		app.MapJobEndpoints();
 		app.MapFileEndpoints();
 		app.MapAuthEndpoints();
+		app.MapWorkflowEndpoints();
 		return app;
 	}
 }
