@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useParams } from 'react-router-dom'
+import { useBlocker, useLocation, useParams } from 'react-router-dom'
 import {
   ReactFlowProvider, useEdgesState, useNodesState,
   type Connection, type Edge, type NodeChange,
@@ -68,12 +68,30 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
   const snapshot = useMemo(() => JSON.stringify(serialize(name, nodes, edges)), [name, nodes, edges])
   const [savedSnapshot, setSavedSnapshot] = useState(snapshot)
   const dirty = snapshot !== savedSnapshot
+  const blocker = useBlocker(dirty)
+  const leaveDialog = useRef<HTMLDialogElement>(null)
+  const keepEditing = () => {
+    if (blocker.state === 'blocked') blocker.reset()
+  }
+  const leaveWithoutSaving = () => {
+    if (blocker.state === 'blocked') blocker.proceed()
+  }
 
   const uploading = Object.values(uploads).some((u) => u.status === 'uploading')
 
   useEffect(() => {
+    const dialog = leaveDialog.current
+    if (!dialog) return
+    if (blocker.state === 'blocked' && !dialog.open) dialog.showModal()
+    else if (blocker.state !== 'blocked' && dialog.open) dialog.close()
+  }, [blocker.state])
+
+  useEffect(() => {
     if (!dirty && !uploading) return
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = ''
+    }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty, uploading])
@@ -225,7 +243,7 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
           <header className="wf-bar">
             <label className="wf-name">
               <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Workflow name" />
-              {dirty && <b title="Unsaved changes">*</b>}
+              {dirty && <span className="wf-unsaved" aria-live="polite">Unsaved changes</span>}
               <span aria-hidden>✎</span>
             </label>
             <button className="wf-save" onClick={save}>Save</button>
@@ -244,6 +262,23 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
           <ToolkitPanel />
           <RunPanel runDir={runDir} onRunDir={setRunDir} onRun={run} />
         </aside>
+        <dialog
+          ref={leaveDialog}
+          className="wf-leave-dialog"
+          aria-labelledby="wf-leave-title"
+          aria-describedby="wf-leave-message"
+          onCancel={(event) => {
+            event.preventDefault()
+            keepEditing()
+          }}
+        >
+          <h2 id="wf-leave-title">Leave without saving?</h2>
+          <p id="wf-leave-message">Your workflow changes haven’t been saved. If you leave now, you’ll lose them.</p>
+          <div className="wf-leave-actions">
+            <button type="button" className="wf-leave-stay" autoFocus onClick={keepEditing}>Keep editing</button>
+            <button type="button" className="wf-leave-discard" onClick={leaveWithoutSaving}>Leave without saving</button>
+          </div>
+        </dialog>
       </div>
     </EditorActionsContext.Provider>
   )

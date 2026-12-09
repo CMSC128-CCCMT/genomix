@@ -68,6 +68,15 @@
 .wf-name { display: flex; align-items: center; gap: 6px; }
 .wf-name input { border-color: transparent; font-size: 15px; font-weight: 500; width: 240px; }
 .wf-name input:hover, .wf-name input:focus { border-color: var(--wf-border); }
+.wf-unsaved { padding: 3px 7px; border-radius: 999px; background: #fff3cd; color: #765400; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.wf-leave-dialog { width: min(420px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--wf-border); border-radius: 10px; color: var(--wf-ink); box-shadow: 0 12px 36px rgba(31,41,51,.24); }
+.wf-leave-dialog::backdrop { background: rgba(31,41,51,.42); }
+.wf-leave-dialog h2 { font-size: 18px; }
+.wf-leave-dialog p { margin: 10px 0 20px; color: var(--wf-muted); line-height: 1.45; }
+.wf-leave-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.wf-leave-actions button { min-height: 34px; padding: 0 12px; border-radius: 6px; font-weight: 600; }
+.wf-leave-stay { border: 1px solid var(--wf-border); background: #fff; }
+.wf-leave-discard { border: 1px solid var(--wf-error); background: var(--wf-error); color: #fff !important; }
 .wf-canvas { position: relative; flex: 1; min-height: 0; border-top: 1px solid var(--wf-border); }
 .wf-canvas .react-flow { background: #fafbfc; }
 
