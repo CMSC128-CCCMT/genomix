@@ -3,7 +3,6 @@ import { AuthProvider } from './auth/AuthProvider'
 import RequireAuth from './auth/RequireAuth'
 import AppShell from './layouts/AppShell'
 import LoginPage from './pages/LoginPage'
-import HomePage from './pages/HomePage'
 import WorkflowsIndexPage from './pages/workflows/WorkflowsIndexPage'
 import WorkflowEditorPage from './pages/workflows/WorkflowEditorPage'
 
@@ -23,13 +22,13 @@ const router = createBrowserRouter([
         children: [{
           element: <AppShell />,
           children: [
-            { path: '/', element: <HomePage /> },
+            { path: '/', element: <Navigate to="/workflows" replace /> },
             { path: '/workflows', element: <WorkflowsIndexPage /> },
             { path: '/workflows/:workflowId', element: <WorkflowEditorPage /> },
           ],
         }],
       },
-      { path: '*', element: <Navigate to="/" replace /> },
+      { path: '*', element: <Navigate to="/workflows" replace /> },
     ],
   },
 ])
