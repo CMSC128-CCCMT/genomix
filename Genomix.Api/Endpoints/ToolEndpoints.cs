@@ -32,7 +32,10 @@ internal static class ToolEndpoints
 				string.Empty,
 				imageReference,
 				InstallStatus.INSTALLING,
-				DateTime.UtcNow);
+				DateTime.UtcNow,
+				[],
+				[],
+				string.Empty);
 
 			db.Tools.Add(tool);
 			await db.SaveChangesAsync(cancellationToken);

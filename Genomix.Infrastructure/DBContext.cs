@@ -24,6 +24,9 @@ public class GenomixDbContext : DbContext
     public DbSet<Tool> Tools => Set<Tool>();
     public DbSet<JobOutput> JobOutputs => Set<JobOutput>();
     public DbSet<UploadSession> UploadSessions => Set<UploadSession>();
+    public DbSet<Workflow> Workflows => Set<Workflow>();
+    public DbSet<WorkflowNode> WorkflowNodes => Set<WorkflowNode>();
+    public DbSet<WorkflowEdge> WorkflowEdges => Set<WorkflowEdge>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -103,21 +106,56 @@ public class GenomixDbContext : DbContext
             e.HasIndex(x => new { x.JobID, x.InputName, x.FileID }).IsUnique();
         });
 
-        b.Entity<Tool>(e =>                               // [ADDED] Start configuring the Tool entity
+        b.Entity<Tool>(e =>
         {
-            e.HasKey(x => x.ToolID);                      // [ADDED] ToolID is the primary key
+            e.HasKey(x => x.ToolID);
             e.Property(x => x.Name).IsRequired().HasMaxLength(200);
-            // ^ [ADDED] Name is NOT NULL and limited to 200 characters
-            e.Property(x => x.Description).IsRequired();  // [ADDED] Description is NOT NULL (no length limit, so it can hold long text)
+            e.Property(x => x.Description).IsRequired();
             e.Property(x => x.ImageDigest).IsRequired().HasMaxLength(128);
-            // ^ [ADDED] ImageDigest is NOT NULL, max 128 chars (fits values like "sha256:...")
             e.Property(x => x.ImageReference).IsRequired().HasMaxLength(500);
-            // ^ [ADDED] ImageReference is NOT NULL, max 500 chars (fits values like "registry/repo:tag")
             e.Property(x => x.Status).HasMaxLength(50).HasConversion<string>();
-            // ^ [ADDED] Store the InstallStatus enum as text ("INSTALLED") instead of a number (2)
-            
-            e.HasIndex(x => x.Status);                    // [ADDED] Index on Status to speed up queries like "all installed tools"
-            
+
+            e.Property(x => x.InputFormats)
+                .HasColumnType("TEXT")
+                .HasConversion(
+                    v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                    v => JsonSerializer.Deserialize<List<string>>(
+                        v, (JsonSerializerOptions?)null) ?? new List<string>()
+                );
+            var inputFormats = e.Property(x => x.InputFormats);
+            inputFormats.Metadata.SetValueComparer(new ValueComparer<List<string>>(
+                (left, right) => JsonSerializer.Serialize(left, (JsonSerializerOptions?)null) ==
+                                 JsonSerializer.Serialize(right, (JsonSerializerOptions?)null),
+                value => JsonSerializer.Serialize(value, (JsonSerializerOptions?)null).GetHashCode(),
+                value => JsonSerializer.Deserialize<List<string>>(
+                    JsonSerializer.Serialize(value, (JsonSerializerOptions?)null),
+                    (JsonSerializerOptions?)null) ?? new List<string>()
+            ));
+
+            e.Property(x => x.OutputFormats)
+                .HasColumnType("TEXT")
+                .HasConversion(
+                    v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                    v => JsonSerializer.Deserialize<List<string>>(
+                        v, (JsonSerializerOptions?)null) ?? new List<string>()
+                );
+            var outputFormats = e.Property(x => x.OutputFormats);
+            outputFormats.Metadata.SetValueComparer(new ValueComparer<List<string>>(
+                (left, right) => JsonSerializer.Serialize(left, (JsonSerializerOptions?)null) ==
+                                 JsonSerializer.Serialize(right, (JsonSerializerOptions?)null),
+                value => JsonSerializer.Serialize(value, (JsonSerializerOptions?)null).GetHashCode(),
+                value => JsonSerializer.Deserialize<List<string>>(
+                    JsonSerializer.Serialize(value, (JsonSerializerOptions?)null),
+                    (JsonSerializerOptions?)null) ?? new List<string>()
+            ));
+
+            e.Property(x => x.Command).IsRequired();
+            e.HasIndex(x => x.Status);
+
+            e.HasMany(x => x.WorkflowNodes)
+                .WithOne(x => x.Tool)
+                .HasForeignKey(x => x.ToolID)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         b.Entity<JobOutput>(e =>                               
@@ -131,6 +169,63 @@ public class GenomixDbContext : DbContext
             e.HasKey(x => x.UploadID);
             e.ToTable("UploadSession");
             e.Property(x => x.OriginalFileName);
+        });
+
+        b.Entity<Workflow>(e =>
+        {
+            e.HasKey(x => x.WorkflowID);
+            e.Property(x => x.Name).IsRequired().HasMaxLength(200);
+            e.Property(x => x.CreatedAt).IsRequired();
+            e.Property(x => x.ModifiedAt).IsRequired();
+
+            e.HasMany(x => x.Nodes)
+                .WithOne(x => x.Workflow)
+                .HasForeignKey(x => x.WorkflowID)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasMany(x => x.Edges)
+                .WithOne(x => x.Workflow)
+                .HasForeignKey(x => x.WorkflowID)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        b.Entity<WorkflowNode>(e =>
+        {
+            e.HasKey(x => x.WorkflowNodeID);
+            e.Property(x => x.PosX).IsRequired();
+            e.Property(x => x.PosY).IsRequired();
+
+            e.HasOne(x => x.Workflow)
+                .WithMany(x => x.Nodes)
+                .HasForeignKey(x => x.WorkflowID)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne(x => x.Tool)
+                .WithMany(x => x.WorkflowNodes)
+                .HasForeignKey(x => x.ToolID)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<WorkflowEdge>(e =>
+        {
+            e.HasKey(x => x.WorkflowEdgeID);
+
+            e.HasOne(x => x.Workflow)
+                .WithMany(x => x.Edges)
+                .HasForeignKey(x => x.WorkflowID)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            e.HasOne(x => x.Source)
+                .WithMany()
+                .HasForeignKey(x => x.SourceNodeID)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(x => x.Destination)
+                .WithMany()
+                .HasForeignKey(x => x.DestinationNodeID)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasIndex(x => new { x.WorkflowID, x.SourceNodeID, x.DestinationNodeID });
         });
     }
 }

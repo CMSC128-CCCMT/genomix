@@ -22,7 +22,11 @@ public class Tool
 	public string ImageReference { get; set; }
 	public InstallStatus Status { get; set; }
 	public DateTime InstalledAt { get; set; }
-	public ICollection<Job> Jobs { get; set; } = new List<Job>();
+	public ICollection<Job> Jobs { get; set; }
+	public List<string> InputFormats { get; set; }
+	public List<string> OutputFormats { get; set; }
+	public string Command { get; set; }
+	public ICollection<WorkflowNode> WorkflowNodes { get; set; }
 
 	public Tool(
 		Guid toolID,
@@ -31,7 +35,10 @@ public class Tool
 		string imageDigest,
 		string imageReference,
 		InstallStatus status,
-		DateTime installedAt
+		DateTime installedAt,
+		List<string> inputFormats,
+		List<string> outputFormats,
+		string command
 	)
 	{
 		ToolID = toolID;
@@ -41,5 +48,10 @@ public class Tool
 		ImageReference = imageReference;
 		Status = status;
 		InstalledAt = installedAt;
+		Jobs = [];
+		InputFormats = inputFormats;
+		OutputFormats = outputFormats;
+		Command = command;
+		WorkflowNodes = [];
 	}
 }
