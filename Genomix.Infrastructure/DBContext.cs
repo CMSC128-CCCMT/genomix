@@ -27,6 +27,7 @@ public class GenomixDbContext : DbContext
     public DbSet<Workflow> Workflows => Set<Workflow>();
     public DbSet<WorkflowNode> WorkflowNodes => Set<WorkflowNode>();
     public DbSet<WorkflowEdge> WorkflowEdges => Set<WorkflowEdge>();
+    public DbSet<PipelineRun> PipelineRuns => Set<PipelineRun>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -77,6 +78,9 @@ public class GenomixDbContext : DbContext
             e.HasMany(x => x.Inputs).WithOne(x => x.Job).HasForeignKey(x => x.JobID).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Outputs).WithOne(x => x.Job).HasForeignKey(x => x.JobID).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.ProducedFiles).WithOne(x => x.Producer).HasForeignKey(x => x.ProducerID).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.PipelineRun).WithMany().HasForeignKey(x => x.PipelineRunID).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.WorkflowNode).WithMany().HasForeignKey(x => x.WorkflowNodeID).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(x => new { x.PipelineRunID, x.WorkflowNodeID }).IsUnique();
         });
 
         b.Entity<FileRecord>(e =>
@@ -119,8 +123,10 @@ public class GenomixDbContext : DbContext
                 .HasColumnType("TEXT")
                 .HasConversion(
                     v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
-                    v => JsonSerializer.Deserialize<List<string>>(
-                        v, (JsonSerializerOptions?)null) ?? new List<string>()
+                    v => string.IsNullOrWhiteSpace(v)
+                        ? new List<string>()
+                        : JsonSerializer.Deserialize<List<string>>(
+                            v, (JsonSerializerOptions?)null) ?? new List<string>()
                 );
             var inputFormats = e.Property(x => x.InputFormats);
             inputFormats.Metadata.SetValueComparer(new ValueComparer<List<string>>(
@@ -136,8 +142,10 @@ public class GenomixDbContext : DbContext
                 .HasColumnType("TEXT")
                 .HasConversion(
                     v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
-                    v => JsonSerializer.Deserialize<List<string>>(
-                        v, (JsonSerializerOptions?)null) ?? new List<string>()
+                    v => string.IsNullOrWhiteSpace(v)
+                        ? new List<string>()
+                        : JsonSerializer.Deserialize<List<string>>(
+                            v, (JsonSerializerOptions?)null) ?? new List<string>()
                 );
             var outputFormats = e.Property(x => x.OutputFormats);
             outputFormats.Metadata.SetValueComparer(new ValueComparer<List<string>>(
@@ -162,6 +170,7 @@ public class GenomixDbContext : DbContext
         {
             e.HasKey(x => x.JobOutputID);
             e.Property(x => x.OutputName).IsRequired().HasMaxLength(255);
+            e.HasIndex(x => new { x.JobID, x.OutputName }).IsUnique();
         });
 
         b.Entity<UploadSession>(e =>
@@ -192,8 +201,13 @@ public class GenomixDbContext : DbContext
         b.Entity<WorkflowNode>(e =>
         {
             e.HasKey(x => x.WorkflowNodeID);
+            e.Property(x => x.Type)
+                .HasConversion<string>()
+                .HasDefaultValue(Genomix.Core.Entities.Type.TOOL)
+                .IsRequired();
             e.Property(x => x.PosX).IsRequired();
             e.Property(x => x.PosY).IsRequired();
+            e.Property(x => x.CommandOverride);
 
             e.HasOne(x => x.Workflow)
                 .WithMany(x => x.Nodes)
@@ -204,11 +218,40 @@ public class GenomixDbContext : DbContext
                 .WithMany(x => x.WorkflowNodes)
                 .HasForeignKey(x => x.ToolID)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(x => x.File)
+                .WithMany()
+                .HasForeignKey(x => x.FileID)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        b.Entity<PipelineRun>(e =>
+        {
+            e.HasKey(x => x.PipelineRunID);
+            e.Property(x => x.Status)
+                .HasConversion<string>()
+                .IsRequired();
+            e.Property(x => x.CreatedAt).IsRequired();
+            e.Property(x => x.ErrorMessage);
+
+            e.HasOne(x => x.Workflow)
+                .WithMany()
+                .HasForeignKey(x => x.WorkflowID)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(x => x.Requester)
+                .WithMany()
+                .HasForeignKey(x => x.RequesterID)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasIndex(x => new { x.Status, x.CreatedAt });
         });
 
         b.Entity<WorkflowEdge>(e =>
         {
             e.HasKey(x => x.WorkflowEdgeID);
+            e.Property(x => x.SourceOutputName).IsRequired().HasMaxLength(100);
+            e.Property(x => x.DestinationInputName).IsRequired().HasMaxLength(100);
 
             e.HasOne(x => x.Workflow)
                 .WithMany(x => x.Edges)

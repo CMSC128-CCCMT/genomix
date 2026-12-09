@@ -22,6 +22,16 @@ public interface IStorageService
 		CancellationToken cancellationToken
 	);
 
+	string CreateJobWorkspace(Guid jobId);
+
+	Task<StoredUploadFile> StoreJobOutputFileAsync(
+		string sourcePath,
+		Guid fileId,
+		CancellationToken cancellationToken
+	);
+
+	void DeleteJobWorkspace(Guid jobId);
+
 	void DeleteCompletedFile(Guid fileId);
 
 	void DeleteSessionDirectory(Guid uploadId);

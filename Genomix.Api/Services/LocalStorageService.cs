@@ -17,6 +17,7 @@ file from the uploaded chunks.
 public sealed class LocalStorageService : IStorageService
 {
 	private const int BufferSize = 1024 * 1024;
+	private const string StorageRootDir = "";
 
 	// CRC32 table for checksum calculation
 	private static readonly uint[] Crc32Table = CreateCrc32Table();
@@ -26,6 +27,7 @@ public sealed class LocalStorageService : IStorageService
 
 	// where the final assembled files are stored
 	private readonly string _filesDirectory;
+	private readonly string _jobsDirectory;
 
 
 	// Constructor: LocalStorageService {r}
@@ -34,15 +36,21 @@ public sealed class LocalStorageService : IStorageService
 		IConfiguration configuration)
 	{
 		var configuredRoot = configuration["FileStorage:RootDirectory"];
-		var root = string.IsNullOrWhiteSpace(configuredRoot)
-			? Path.Combine(environment.ContentRootPath, "App_Data", "uploads")
-			: Path.IsPathRooted(configuredRoot)
-				? configuredRoot
-				: Path.Combine(environment.ContentRootPath, configuredRoot);
+		var root = StorageRootDir;
+		
+		if (root == "")
+		{
+			root = string.IsNullOrWhiteSpace(configuredRoot)
+				? Path.Combine(environment.ContentRootPath, "App_Data", "uploads")
+				: Path.IsPathRooted(configuredRoot)
+					? configuredRoot
+					: Path.Combine(environment.ContentRootPath, configuredRoot);
+		}
 
 		var fullRoot = Path.GetFullPath(root);
 		_stagingDirectory = Path.Combine(fullRoot, ".staging");
 		_filesDirectory = Path.Combine(fullRoot, "files");
+		_jobsDirectory = Path.Combine(fullRoot, "jobs");
 
 		// create the directories if they don't exist
 		Directory.CreateDirectory(_stagingDirectory);
@@ -272,6 +280,71 @@ public sealed class LocalStorageService : IStorageService
 		orphaned files.
 		*/
 		File.Delete(Path.Combine(_filesDirectory, fileId.ToString("N")));
+	}
+
+	public string CreateJobWorkspace(Guid jobId)
+	{
+		var workspace = Path.Combine(_jobsDirectory, jobId.ToString("N"));
+		Directory.CreateDirectory(Path.Combine(workspace, "output"));
+		return workspace;
+	}
+
+	public async Task<StoredUploadFile> StoreJobOutputFileAsync(
+		string sourcePath,
+		Guid fileId,
+		CancellationToken cancellationToken)
+	{
+		var finalPath = Path.Combine(_filesDirectory, fileId.ToString("N"));
+		var temporaryPath = $"{finalPath}.{Guid.NewGuid():N}.tmp";
+		var buffer = new byte[BufferSize];
+		var crc = uint.MaxValue;
+
+		try
+		{
+			await using (var input = new FileStream(
+				sourcePath,
+				FileMode.Open,
+				FileAccess.Read,
+				FileShare.Read,
+				BufferSize,
+				FileOptions.Asynchronous | FileOptions.SequentialScan))
+			await using (var output = new FileStream(
+				temporaryPath,
+				FileMode.CreateNew,
+				FileAccess.Write,
+				FileShare.None,
+				BufferSize,
+				FileOptions.Asynchronous | FileOptions.SequentialScan))
+			{
+				int bytesRead;
+				while ((bytesRead = await input.ReadAsync(buffer.AsMemory(), cancellationToken)) > 0)
+				{
+					await output.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
+					UpdateCrc32(ref crc, buffer, bytesRead);
+				}
+
+				await output.FlushAsync(cancellationToken);
+			}
+
+			File.Move(temporaryPath, finalPath);
+			return new StoredUploadFile(finalPath, unchecked((int)~crc));
+		}
+		finally
+		{
+			if (File.Exists(temporaryPath))
+			{
+				File.Delete(temporaryPath);
+			}
+		}
+	}
+
+	public void DeleteJobWorkspace(Guid jobId)
+	{
+		var workspace = Path.Combine(_jobsDirectory, jobId.ToString("N"));
+		if (Directory.Exists(workspace))
+		{
+			Directory.Delete(workspace, recursive: true);
+		}
 	}
 
 	public void CreateSessionDirectory(Guid uploadId)

@@ -1,0 +1,32 @@
+{
+  "WorkflowID": "f1cbdecc-23b4-45a7-bc00-e241ecc9c0ce",
+  "Name": "Pipeline smoke test",
+  "NodeDefinitions": [
+    {
+      "ClientID": "22222221-2222-2222-2222-222222222225",
+      "Type": "TOOL",
+      "ToolID": "22222222-2222-2222-2222-222222222225",
+      "FileID": null,
+      "X": 0,
+      "Y": 0,
+      "CommandOverride": "printf 'pipeline-test\\n' > /out/result.txt"
+    },
+    {
+      "ClientID": "22222223-2222-2222-2222-222222222225",
+      "Type": "TOOL",
+      "ToolID": "22222222-2222-2222-2222-222222222225",
+      "FileID": null,
+      "X": 200,
+      "Y": 0,
+      "CommandOverride": "cat [[incoming]] > /out/final.txt"
+    }
+  ],
+  "EdgeDefinitions": [
+    {
+      "SourceClientID": "22222221-2222-2222-2222-222222222225",
+      "DestinationClientID": "22222223-2222-2222-2222-222222222225",
+      "SourceOutputName": "result",
+      "DestinationInputName": "incoming"
+    }
+  ]
+}
