@@ -19,7 +19,7 @@ export default function Sidebar({ compact = false, onLogout }: Props) {
   return (
     <nav className={`rail${compact ? ' rail--compact' : ''}`} aria-label="Main navigation">
       <div className="rail-brand">
-        <span className="rail-logo" aria-hidden="true">G</span>
+        <img className="rail-logo" src="/genomix-mark.png" alt="" aria-hidden="true" />
         <span className="rail-label">Genomix</span>
       </div>
 
