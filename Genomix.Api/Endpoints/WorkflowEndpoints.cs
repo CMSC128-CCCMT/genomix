@@ -186,9 +186,57 @@ internal static class WorkflowEndpoints
 				.Select(node => node.ToolID!.Value)
 				.Distinct()
 				.ToList();
-			if (await db.Tools.CountAsync(tool => toolIds.Contains(tool.ToolID), cancellationToken) != toolIds.Count)
+			var toolsById = await db.Tools
+				.AsNoTracking()
+				.Where(tool => toolIds.Contains(tool.ToolID))
+				.ToDictionaryAsync(tool => tool.ToolID, cancellationToken);
+			if (toolsById.Count != toolIds.Count)
 			{
 				return Results.BadRequest(new { message = "One or more workflow tools were not found." });
+			}
+
+			var nodesByClientId = request.NodeDefinitions.ToDictionary(node => node.ClientID);
+			foreach (var edge in request.EdgeDefinitions)
+			{
+				var source = nodesByClientId[edge.SourceClientID];
+				var destination = nodesByClientId[edge.DestinationClientID];
+				if (destination.Type != Genomix.Core.Entities.Type.TOOL)
+				{
+					return Results.BadRequest(new { message = "Workflow edges can only target tool input ports." });
+				}
+
+				if (source.Type == Genomix.Core.Entities.Type.INPUT)
+				{
+					if (edge.SourceOutputName != "output")
+					{
+						return Results.BadRequest(new { message = "Input nodes expose only the 'output' port." });
+					}
+				}
+				else if (source.ToolID is not Guid sourceToolId
+					|| !toolsById[sourceToolId].OutputPorts.Any(port => port.Id == edge.SourceOutputName))
+				{
+					return Results.BadRequest(new { message = $"Source output port '{edge.SourceOutputName}' is not declared by its tool." });
+				}
+
+				if (destination.ToolID is not Guid destinationToolId
+					|| !toolsById[destinationToolId].InputPorts.Any(port => port.Id == edge.DestinationInputName))
+				{
+					return Results.BadRequest(new { message = $"Destination input port '{edge.DestinationInputName}' is not declared by its tool." });
+				}
+
+				if (source.Type == Genomix.Core.Entities.Type.TOOL
+					&& source.ToolID is Guid sourceId
+					&& destination.ToolID is Guid destinationId)
+				{
+					var sourcePort = toolsById[sourceId].OutputPorts.Single(port => port.Id == edge.SourceOutputName);
+					var destinationPort = toolsById[destinationId].InputPorts.Single(port => port.Id == edge.DestinationInputName);
+					if (sourcePort.Formats.Count > 0
+						&& destinationPort.Formats.Count > 0
+						&& !sourcePort.Formats.Intersect(destinationPort.Formats, StringComparer.OrdinalIgnoreCase).Any())
+					{
+						return Results.BadRequest(new { message = $"Output port '{sourcePort.Id}' and input port '{destinationPort.Id}' do not share a file format." });
+					}
+				}
 			}
 
 			var fileIds = request.NodeDefinitions
@@ -218,8 +266,7 @@ internal static class WorkflowEndpoints
 					toolID			: nodeDefinition.ToolID,
 					fileID			: nodeDefinition.FileID,
 					posX			: nodeDefinition.X,
-					posY			: nodeDefinition.Y,
-					commandOverride: nodeDefinition.CommandOverride
+					posY			: nodeDefinition.Y
 				)
 			).ToList();
 
@@ -265,11 +312,7 @@ internal static class WorkflowEndpoints
 	}
 
 	private static bool IsValidPortName(string portName) =>
-		!string.IsNullOrWhiteSpace(portName)
-		&& portName.Length <= 100
-		&& char.IsAsciiLetterOrDigit(portName[0])
-		&& portName.All(character =>
-			char.IsAsciiLetterOrDigit(character) || character is '_' or '-');
+		ToolPort.IsValidId(portName);
 }
 
 
@@ -307,8 +350,7 @@ public sealed record WorkflowNodeDefinition(
 	Guid? ToolID,
 	Guid? FileID,
 	int X,
-	int Y,
-	string? CommandOverride
+	int Y
 );
 
 public sealed record WorkflowEdgeDefinition(

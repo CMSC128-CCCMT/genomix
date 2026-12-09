@@ -4,7 +4,6 @@ using Genomix.Api.Services;
 using Genomix.Core.Entities;
 using Genomix.Infrastructure;
 using Microsoft.EntityFrameworkCore;
-using System.Text.RegularExpressions;
 
 namespace Genomix.Api.Workers;
 
@@ -120,6 +119,20 @@ public sealed class JobWorker : BackgroundService
 							$"Job {job.JobID} produced more than one file for output port '{outputName}'.");
 					}
 
+					var outputPort = job.Tool?.OutputPorts.SingleOrDefault(port => port.Id == outputName);
+					if (outputPort is null)
+					{
+						throw new InvalidDataException(
+							$"Job {job.JobID} produced undeclared output port '{outputName}'.");
+					}
+
+					var format = GetOutputFormat(outputPath);
+					if (!outputPort.AcceptsFormat(format))
+					{
+						throw new InvalidDataException(
+							$"Output '{Path.GetFileName(outputPath)}' has format '{format}', which is not allowed for port '{outputName}'.");
+					}
+
 					var fileId = Guid.NewGuid();
 					var storedFile = await _storage.StoreJobOutputFileAsync(
 						outputPath,
@@ -134,7 +147,7 @@ public sealed class JobWorker : BackgroundService
 						originalFileName: Path.GetFileName(outputPath),
 						serverPath: storedFile.Path,
 						createdAt: DateTime.UtcNow,
-						format: Path.GetExtension(outputPath),
+						format: "." + format,
 						size: new FileInfo(storedFile.Path).Length,
 						checksum: storedFile.Checksum);
 
@@ -145,6 +158,21 @@ public sealed class JobWorker : BackgroundService
 						fileId,
 						outputName));
 				}
+
+				var missingOutputs = job.Tool!.OutputPorts
+					.Where(port => !outputNames.Contains(port.Id))
+					.Select(port => port.Id)
+					.ToList();
+				if (missingOutputs.Count > 0)
+				{
+					throw new InvalidDataException(
+						$"Job {job.JobID} did not produce output port(s): {string.Join(", ", missingOutputs)}.");
+				}
+			}
+			else if (job.Status == JobStatus.FINISHED && job.Tool?.OutputPorts.Count > 0)
+			{
+				throw new InvalidDataException(
+					$"Job {job.JobID} did not provide an output directory for its declared outputs.");
 			}
 
 			await db.SaveChangesAsync(cancellationToken);
@@ -239,13 +267,30 @@ public sealed class JobWorker : BackgroundService
 		}
 
 		var outputName = fileName[..separator];
-		if (!Regex.IsMatch(outputName, @"^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$"))
+		if (!ToolPort.IsValidId(outputName))
 		{
 			throw new InvalidDataException(
 				$"Output file '{fileName}' does not start with a valid output port ID.");
 		}
 
 		return outputName;
+	}
+
+	private static string GetOutputFormat(string outputPath)
+	{
+		var fileName = Path.GetFileName(outputPath);
+		var separator = fileName.IndexOf('.');
+		var format = separator >= 0
+			? ToolPort.NormalizeFormat(fileName[(separator + 1)..])
+			: null;
+
+		if (format is null)
+		{
+			throw new InvalidDataException(
+				$"Output '{fileName}' must have a valid extension after its port ID.");
+		}
+
+		return format;
 	}
 }
 

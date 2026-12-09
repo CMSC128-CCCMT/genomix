@@ -283,11 +283,7 @@ public sealed class PipelineRunService : IPipelineRunService
 	}
 
 	private static bool IsValidPortName(string portName) =>
-		!string.IsNullOrWhiteSpace(portName)
-		&& portName.Length <= 100
-		&& char.IsAsciiLetterOrDigit(portName[0])
-		&& portName.All(character =>
-			char.IsAsciiLetterOrDigit(character) || character is '_' or '-');
+		ToolPort.IsValidId(portName);
 
 	private async Task<IReadOnlyCollection<JobInputFile>> ResolveInputsAsync(
 		Guid pipelineRunId,
