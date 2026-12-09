@@ -1,36 +1,178 @@
-import { useMemo, useState, type DragEvent } from 'react'
-import { DUMMY_TOOLS } from './dummyTools'
-import { DND_TYPE, type DragPayload, type ToolDef } from './types'
+import { useMemo, useState, type DragEvent, type FormEvent } from 'react'
+import { createTool } from './toolApi'
+import { DND_TYPE, type DragPayload, type ToolDef, type ToolPort } from './types'
+
+interface Props {
+  tools: ToolDef[]
+  onToolCreated: (tool: ToolDef) => void
+}
+
+interface PortDraft {
+  id: string
+  label: string
+  formats: string
+}
 
 function startDrag(e: DragEvent, payload: DragPayload) {
   e.dataTransfer.setData(DND_TYPE, JSON.stringify(payload))
   e.dataTransfer.effectAllowed = 'move'
 }
 
-export default function ToolkitPanel() {
+function toPorts(ports: PortDraft[]): ToolPort[] {
+  return ports.map((port) => ({
+    id: port.id.trim(),
+    label: port.label.trim(),
+    formats: port.formats.split(',').map((format) => format.trim()).filter(Boolean),
+  }))
+}
+
+function PortFields({
+  title,
+  ports,
+  onChange,
+}: {
+  title: string
+  ports: PortDraft[]
+  onChange: (ports: PortDraft[]) => void
+}) {
+  const update = (index: number, patch: Partial<PortDraft>) =>
+    onChange(ports.map((port, i) => (i === index ? { ...port, ...patch } : port)))
+
+  return (
+    <fieldset className="wf-tool-port-fields">
+      <legend>{title} ports</legend>
+      {ports.map((port, index) => (
+        <div className="wf-tool-port-row" key={`${title}-${index}`}>
+          <input
+            aria-label={`${title} port ID`}
+            placeholder="port ID"
+            value={port.id}
+            onChange={(event) => update(index, { id: event.target.value })}
+            required
+          />
+          <input
+            aria-label={`${title} port label`}
+            placeholder="Label"
+            value={port.label}
+            onChange={(event) => update(index, { label: event.target.value })}
+            required
+          />
+          <input
+            aria-label={`${title} port formats`}
+            placeholder="fastq, fastq.gz (blank = any)"
+            value={port.formats}
+            onChange={(event) => update(index, { formats: event.target.value })}
+          />
+          <button type="button" className="wf-icon-btn" onClick={() => onChange(ports.filter((_, i) => i !== index))} aria-label={`Remove ${title} port`}>
+            ×
+          </button>
+        </div>
+      ))}
+      <button
+        type="button"
+        className="wf-link-btn"
+        onClick={() => onChange([...ports, { id: '', label: '', formats: '' }])}
+      >
+        + Add {title.toLowerCase()} port
+      </button>
+    </fieldset>
+  )
+}
+
+function ToolCreationForm({ onToolCreated }: Pick<Props, 'onToolCreated'>) {
+  const [inputs, setInputs] = useState<PortDraft[]>([])
+  const [outputs, setOutputs] = useState<PortDraft[]>([])
+  const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setError('')
+    setSubmitting(true)
+    const formElement = event.currentTarget
+    const form = new FormData(formElement)
+
+    try {
+      const tool = await createTool({
+        name: String(form.get('name') ?? ''),
+        imageReference: String(form.get('imageReference') ?? ''),
+        description: String(form.get('description') ?? ''),
+        command: String(form.get('command') ?? ''),
+        inputs: toPorts(inputs),
+        outputs: toPorts(outputs),
+      })
+      onToolCreated(tool)
+      formElement.reset()
+      setInputs([])
+      setOutputs([])
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : 'Could not create tool.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <details className="wf-tool-create">
+      <summary>Add tool</summary>
+      <form onSubmit={submit}>
+        <label>Name<input name="name" required maxLength={200} /></label>
+        <label>Docker image<input name="imageReference" placeholder="image:tag" required maxLength={500} /></label>
+        <label>Description<input name="description" /></label>
+        <PortFields title="Input" ports={inputs} onChange={setInputs} />
+        <PortFields title="Output" ports={outputs} onChange={setOutputs} />
+        <label>
+          Command
+          <textarea name="command" required rows={3} />
+        </label>
+        <p className="wf-hint">Use [[inputPortId]] for inputs and write outputs to /out as portId.extension.</p>
+        {error && <p className="wf-field-error" role="alert">{error}</p>}
+        <button type="submit" disabled={submitting}>{submitting ? 'Submitting…' : 'Register tool'}</button>
+      </form>
+    </details>
+  )
+}
+
+const statusLabel = (status: ToolDef['status']) => ({
+  NOT_INSTALLED: 'Not installed',
+  INSTALLING: 'Installing',
+  INSTALLED: 'Ready',
+  FAILED: 'Install failed',
+})[status]
+
+export default function ToolkitPanel({ tools, onToolCreated }: Props) {
   const [query, setQuery] = useState('')
   const [closed, setClosed] = useState<Record<string, boolean>>({})
   const q = query.trim().toLowerCase()
 
   const groups = useMemo(() => {
     const map = new Map<string, ToolDef[]>()
-    DUMMY_TOOLS.filter((t) => !q || t.name.toLowerCase().includes(q) || t.category.toLowerCase().includes(q))
-      .forEach((t) => map.set(t.category, [...(map.get(t.category) ?? []), t]))
+    tools
+      .filter((tool) =>
+        !q ||
+        tool.name.toLowerCase().includes(q) ||
+        (tool.category ?? 'Tools').toLowerCase().includes(q) ||
+        tool.description.toLowerCase().includes(q))
+      .forEach((tool) => {
+        const category = tool.category ?? 'Tools'
+        map.set(category, [...(map.get(category) ?? []), tool])
+      })
     return [...map.entries()]
-  }, [q])
+  }, [q, tools])
 
   const showInput = !q || 'input'.includes(q)
-  const isOpen = (cat: string) => Boolean(q) || !closed[cat]
-  const toggle = (cat: string) => setClosed((c) => ({ ...c, [cat]: !c[cat] }))
+  const isOpen = (category: string) => Boolean(q) || !closed[category]
+  const toggle = (category: string) => setClosed((current) => ({ ...current, [category]: !current[category] }))
 
   return (
     <div className="wf-toolkit">
       <h2>Tools</h2>
+      <ToolCreationForm onToolCreated={onToolCreated} />
       <input
         className="wf-search"
-        placeholder={`Search ${DUMMY_TOOLS.length} tools...`}
+        placeholder={`Search ${tools.length} tools...`}
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(event) => setQuery(event.target.value)}
       />
       <div className="wf-toolkit-list">
         {showInput && (
@@ -41,7 +183,7 @@ export default function ToolkitPanel() {
             {isOpen('Input') && (
               <div
                 className="wf-tool-item" draggable
-                onDragStart={(e) => startDrag(e, { kind: 'input' })}
+                onDragStart={(event) => startDrag(event, { kind: 'input' })}
                 title="Supplies a dataset to tools"
               >
                 <span>Input</span><small>any type</small>
@@ -49,23 +191,30 @@ export default function ToolkitPanel() {
             )}
           </section>
         )}
-        {groups.map(([cat, tools]) => (
-          <section key={cat} className="wf-cat">
-            <button className="wf-cat-head" onClick={() => toggle(cat)}>
-              <span>{isOpen(cat) ? '▾' : '▸'} {cat}</span><span>{tools.length}</span>
+        {groups.map(([category, categoryTools]) => (
+          <section key={category} className="wf-cat">
+            <button className="wf-cat-head" onClick={() => toggle(category)}>
+              <span>{isOpen(category) ? '▾' : '▸'} {category}</span><span>{categoryTools.length}</span>
             </button>
-            {isOpen(cat) && tools.map((t) => (
-              <div
-                key={t.toolID} className="wf-tool-item" draggable
-                onDragStart={(e) => startDrag(e, { kind: 'tool', toolId: t.toolID })}
-                title={t.description}
-              >
-                <span>{t.name}</span><small>v{t.version}</small>
-              </div>
-            ))}
+            {isOpen(category) && categoryTools.map((tool) => {
+              const ready = tool.status === 'INSTALLED'
+              return (
+                <div
+                  key={tool.toolID}
+                  className={`wf-tool-item${ready ? '' : ' unavailable'}`}
+                  draggable={ready}
+                  onDragStart={(event) => ready && startDrag(event, { kind: 'tool', toolId: tool.toolID })}
+                  title={ready ? tool.description : `${tool.description} (${statusLabel(tool.status)})`}
+                  aria-disabled={!ready}
+                >
+                  <span>{tool.name}</span><small>{statusLabel(tool.status)}</small>
+                </div>
+              )
+            })}
           </section>
         ))}
         {!showInput && groups.length === 0 && <p className="wf-empty">No tools match "{query}".</p>}
+        {showInput && groups.length === 0 && tools.length === 0 && <p className="wf-empty">No registered tools yet.</p>}
       </div>
     </div>
   )

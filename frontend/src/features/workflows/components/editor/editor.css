@@ -138,6 +138,19 @@
 .wf-tool-item:hover { border-color: var(--wf-green-strong); }
 .wf-tool-item small { color: var(--wf-muted); }
 .wf-tool-item:active { cursor: grabbing; }
+.wf-tool-item.unavailable { cursor: not-allowed; opacity: .65; }
+.wf-tool-create { margin: 0 0 10px; }
+.wf-tool-create summary { cursor: pointer; color: var(--wf-blue-strong); font-weight: 600; margin-bottom: 6px; }
+.wf-tool-create form { display: flex; flex-direction: column; gap: 7px; padding: 8px; background: #fff; border: 1px solid var(--wf-border); border-radius: 6px; }
+.wf-tool-create form > label { display: flex; flex-direction: column; gap: 3px; font-size: 11px; font-weight: 600; }
+.wf-tool-create form > button { min-height: 30px; border: 1px solid var(--wf-blue-strong); border-radius: 5px; background: var(--wf-blue-strong); color: #fff; cursor: pointer; font-weight: 600; }
+.wf-tool-port-fields { min-width: 0; margin: 0; padding: 6px; border: 1px solid var(--wf-border); border-radius: 4px; }
+.wf-tool-port-fields legend { font-weight: 600; }
+.wf-tool-port-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 4px; margin-bottom: 5px; }
+.wf-tool-port-row input:nth-of-type(3) { grid-column: 1 / 4; }
+.wf-tool-port-row .wf-icon-btn { grid-column: 3; grid-row: 1; justify-self: end; }
+.wf-tool-port-fields > .wf-link-btn { margin: 2px 0; }
+.wf-tool-create .wf-hint { font-size: 11px; }
 /* Input tool item color */
 .wf-toolkit-list > .wf-cat:first-child .wf-tool-item[title^="Supplies"] { background: var(--wf-blue); border-color: #9dbfdf; }
 

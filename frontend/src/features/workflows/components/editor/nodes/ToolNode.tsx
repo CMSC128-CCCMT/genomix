@@ -1,13 +1,12 @@
 import { useContext } from 'react'
 import { Handle, Position, type NodeProps } from '@xyflow/react'
 import { EditorActionsContext } from '../EditorContext'
-import { getTool } from '../dummyTools'
 import { formatList } from '../formats'
 import type { ToolFlowNode } from '../types'
 
 export default function ToolNode({ id, data, selected }: NodeProps<ToolFlowNode>) {
-  const { removeNode, toggleOutput } = useContext(EditorActionsContext)
-  const tool = getTool(data.toolId)
+  const { tools, removeNode, toggleOutput } = useContext(EditorActionsContext)
+  const tool = tools.find((candidate) => candidate.toolID === data.toolId)
 
   return (
     <div className={`wf-node wf-node-tool${selected ? ' selected' : ''}`}>
