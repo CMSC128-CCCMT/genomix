@@ -27,6 +27,7 @@ public class GenomixDbContext : DbContext
     public DbSet<Workflow> Workflows => Set<Workflow>();
     public DbSet<WorkflowNode> WorkflowNodes => Set<WorkflowNode>();
     public DbSet<WorkflowEdge> WorkflowEdges => Set<WorkflowEdge>();
+    public DbSet<PipelineRun> PipelineRuns => Set<PipelineRun>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -77,6 +78,9 @@ public class GenomixDbContext : DbContext
             e.HasMany(x => x.Inputs).WithOne(x => x.Job).HasForeignKey(x => x.JobID).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.Outputs).WithOne(x => x.Job).HasForeignKey(x => x.JobID).OnDelete(DeleteBehavior.Cascade);
             e.HasMany(x => x.ProducedFiles).WithOne(x => x.Producer).HasForeignKey(x => x.ProducerID).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.PipelineRun).WithMany().HasForeignKey(x => x.PipelineRunID).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.WorkflowNode).WithMany().HasForeignKey(x => x.WorkflowNodeID).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(x => new { x.PipelineRunID, x.WorkflowNodeID }).IsUnique();
         });
 
         b.Entity<FileRecord>(e =>
@@ -162,6 +166,7 @@ public class GenomixDbContext : DbContext
         {
             e.HasKey(x => x.JobOutputID);
             e.Property(x => x.OutputName).IsRequired().HasMaxLength(255);
+            e.HasIndex(x => new { x.JobID, x.OutputName }).IsUnique();
         });
 
         b.Entity<UploadSession>(e =>
@@ -216,9 +221,33 @@ public class GenomixDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        b.Entity<PipelineRun>(e =>
+        {
+            e.HasKey(x => x.PipelineRunID);
+            e.Property(x => x.Status)
+                .HasConversion<string>()
+                .IsRequired();
+            e.Property(x => x.CreatedAt).IsRequired();
+            e.Property(x => x.ErrorMessage);
+
+            e.HasOne(x => x.Workflow)
+                .WithMany()
+                .HasForeignKey(x => x.WorkflowID)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(x => x.Requester)
+                .WithMany()
+                .HasForeignKey(x => x.RequesterID)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasIndex(x => new { x.Status, x.CreatedAt });
+        });
+
         b.Entity<WorkflowEdge>(e =>
         {
             e.HasKey(x => x.WorkflowEdgeID);
+            e.Property(x => x.SourceOutputName).IsRequired().HasMaxLength(100);
+            e.Property(x => x.DestinationInputName).IsRequired().HasMaxLength(100);
 
             e.HasOne(x => x.Workflow)
                 .WithMany(x => x.Edges)

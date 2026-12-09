@@ -14,6 +14,8 @@ public class Job
 	public Guid JobID { get; set; }
 	public Guid RequesterID { get; set; }
 	public Guid ToolID { get; set; }
+	public Guid? PipelineRunID { get; set; }
+	public Guid? WorkflowNodeID { get; set; }
 
 	// properties
 	public Dictionary<string, object> Parameters { get; set; }
@@ -28,6 +30,8 @@ public class Job
 
 	public UserAccount Requester { get; set; } = null!;
 	public Tool Tool { get; set; } = null!;
+	public PipelineRun? PipelineRun { get; set; }
+	public WorkflowNode? WorkflowNode { get; set; }
 	public ICollection<JobInput> Inputs { get; set; } = new List<JobInput>();
 	public ICollection<JobOutput> Outputs { get; set; } = new List<JobOutput>();
 	public ICollection<FileRecord> ProducedFiles { get; set; } = new List<FileRecord>();
@@ -45,7 +49,9 @@ public class Job
 		JobStatus status,
 		string containerID,
 		int exitCode,
-		string? errorMessage		
+		string? errorMessage,
+		Guid? pipelineRunID = null,
+		Guid? workflowNodeID = null
 	)
 	{
 		JobID = jobID;
@@ -60,5 +66,7 @@ public class Job
 		ContainerID = containerID;
 		ExitCode = exitCode;
 		ErrorMessage = errorMessage;
+		PipelineRunID = pipelineRunID;
+		WorkflowNodeID = workflowNodeID;
 	}
 }

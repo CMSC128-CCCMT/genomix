@@ -91,6 +91,9 @@ namespace Genomix.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("PipelineRunID")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("RequesterID")
                         .HasColumnType("TEXT");
 
@@ -106,11 +109,19 @@ namespace Genomix.Infrastructure.Migrations
                     b.Property<Guid>("ToolID")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("WorkflowNodeID")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("JobID");
 
                     b.HasIndex("RequesterID");
 
                     b.HasIndex("ToolID");
+
+                    b.HasIndex("WorkflowNodeID");
+
+                    b.HasIndex("PipelineRunID", "WorkflowNodeID")
+                        .IsUnique();
 
                     b.ToTable("Jobs");
                 });
@@ -162,9 +173,49 @@ namespace Genomix.Infrastructure.Migrations
 
                     b.HasIndex("FileID");
 
-                    b.HasIndex("JobID");
+                    b.HasIndex("JobID", "OutputName")
+                        .IsUnique();
 
                     b.ToTable("JobOutputs");
+                });
+
+            modelBuilder.Entity("Genomix.Core.Entities.PipelineRun", b =>
+                {
+                    b.Property<Guid>("PipelineRunID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ErrorMessage")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("RequesterID")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("WorkflowID")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("PipelineRunID");
+
+                    b.HasIndex("RequesterID");
+
+                    b.HasIndex("WorkflowID");
+
+                    b.HasIndex("Status", "CreatedAt");
+
+                    b.ToTable("PipelineRuns");
                 });
 
             modelBuilder.Entity("Genomix.Core.Entities.Tool", b =>
@@ -301,10 +352,20 @@ namespace Genomix.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("DestinationInputName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid>("DestinationNodeID")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid>("SourceNodeID")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SourceOutputName")
+                        .IsRequired()
+                        .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
                     b.Property<Guid>("WorkflowID")
@@ -374,6 +435,11 @@ namespace Genomix.Infrastructure.Migrations
 
             modelBuilder.Entity("Genomix.Core.Entities.Job", b =>
                 {
+                    b.HasOne("Genomix.Core.Entities.PipelineRun", "PipelineRun")
+                        .WithMany()
+                        .HasForeignKey("PipelineRunID")
+                        .OnDelete(DeleteBehavior.Cascade);
+
                     b.HasOne("Genomix.Core.Entities.UserAccount", "Requester")
                         .WithMany("StartedJobs")
                         .HasForeignKey("RequesterID")
@@ -386,9 +452,18 @@ namespace Genomix.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Genomix.Core.Entities.WorkflowNode", "WorkflowNode")
+                        .WithMany()
+                        .HasForeignKey("WorkflowNodeID")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("PipelineRun");
+
                     b.Navigation("Requester");
 
                     b.Navigation("Tool");
+
+                    b.Navigation("WorkflowNode");
                 });
 
             modelBuilder.Entity("Genomix.Core.Entities.JobInput", b =>
@@ -427,6 +502,25 @@ namespace Genomix.Infrastructure.Migrations
                     b.Navigation("File");
 
                     b.Navigation("Job");
+                });
+
+            modelBuilder.Entity("Genomix.Core.Entities.PipelineRun", b =>
+                {
+                    b.HasOne("Genomix.Core.Entities.UserAccount", "Requester")
+                        .WithMany()
+                        .HasForeignKey("RequesterID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Genomix.Core.Entities.Workflow", "Workflow")
+                        .WithMany()
+                        .HasForeignKey("WorkflowID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Requester");
+
+                    b.Navigation("Workflow");
                 });
 
             modelBuilder.Entity("Genomix.Core.Entities.WorkflowEdge", b =>
