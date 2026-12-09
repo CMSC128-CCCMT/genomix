@@ -10,9 +10,11 @@ export interface ToolPort {
 export interface ToolDef {
   toolID: string
   name: string
-  category: string
-  version: string
   description: string
+  imageReference: string
+  status: 'NOT_INSTALLED' | 'INSTALLING' | 'INSTALLED' | 'FAILED'
+  category?: string
+  version?: string
   inputs: ToolPort[]
   outputs: ToolPort[]
 }
@@ -28,7 +30,6 @@ export type ToolNodeData = {
   step: number
   toolId: string
   checkedOutputs: string[] // output port ids the user ticked
-  commandOverride?: string | null
 }
 
 export type InputFlowNode = Node<InputNodeData, 'inputDataset'>

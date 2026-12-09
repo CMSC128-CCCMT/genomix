@@ -45,6 +45,12 @@ public sealed class JobCreationService
 				$"Workflow node {workflowNodeId} is not a runnable tool node.");
 		}
 
+		if (node.Tool.Status != InstallStatus.INSTALLED)
+		{
+			throw new InvalidOperationException(
+				$"Tool {node.Tool.Name} is not installed and cannot run.");
+		}
+
 		if (pipelineRunId is Guid runId
 			&& !await _db.PipelineRuns.AnyAsync(
 				run => run.PipelineRunID == runId && run.RequesterID == requesterId,
@@ -54,32 +60,54 @@ public sealed class JobCreationService
 		}
 
 		var inputs = inputFiles.ToList();
-		if (inputs.Any(input => !IsValidPortName(input.InputName))
+		if (inputs.Any(input => !ToolPort.IsValidId(input.InputName))
 			|| inputs.Select(input => input.InputName).Distinct(StringComparer.Ordinal).Count() != inputs.Count)
 		{
 			throw new ArgumentException("Job inputs must have unique, valid input port names.", nameof(inputFiles));
 		}
 
+		var inputPortsById = node.Tool.InputPorts.ToDictionary(port => port.Id, StringComparer.Ordinal);
+		var missingPorts = node.Tool.InputPorts
+			.Where(port => inputs.All(input => input.InputName != port.Id))
+			.Select(port => port.Id)
+			.ToList();
+		if (missingPorts.Count > 0)
+		{
+			throw new InvalidOperationException(
+				$"Required input ports are missing: {string.Join(", ", missingPorts)}.");
+		}
+
+		if (inputs.Any(input => !inputPortsById.ContainsKey(input.InputName)))
+		{
+			throw new ArgumentException("One or more job inputs do not match a declared tool input port.", nameof(inputFiles));
+		}
+
 		var fileIds = inputs.Select(input => input.FileID).Distinct().ToList();
-		var existingFileIds = await _db.Files
+		var filesById = await _db.Files
 			.Where(file => fileIds.Contains(file.FileID))
-			.Select(file => file.FileID)
-			.ToListAsync(cancellationToken);
-		var existingFileIdSet = existingFileIds.ToHashSet();
-		if (fileIds.Any(fileId => !existingFileIdSet.Contains(fileId)))
+			.ToDictionaryAsync(file => file.FileID, cancellationToken);
+		if (fileIds.Any(fileId => !filesById.ContainsKey(fileId)))
 		{
 			throw new KeyNotFoundException("One or more job input files were not found.");
 		}
 
-		var command = string.IsNullOrWhiteSpace(node.CommandOverride)
-			? node.Tool.Command
-			: node.CommandOverride;
+		foreach (var input in inputs)
+		{
+			var file = filesById[input.FileID];
+			var port = inputPortsById[input.InputName];
+			if (!port.AcceptsFileName(file.OriginalFileName))
+			{
+				throw new InvalidOperationException(
+					$"Input file '{file.OriginalFileName}' is not an allowed format for port '{port.Id}'.");
+			}
+		}
+
 		var job = new Job(
 			jobID: Guid.NewGuid(),
 			requesterID: requesterId,
 			toolID: node.Tool.ToolID,
 			parameters: new Dictionary<string, object>(),
-			commandBody: command,
+			commandBody: node.Tool.Command,
 			createdAt: DateTime.UtcNow,
 			startedAt: null,
 			finishedAt: null,
@@ -104,12 +132,6 @@ public sealed class JobCreationService
 		return job;
 	}
 
-	private static bool IsValidPortName(string portName) =>
-		!string.IsNullOrWhiteSpace(portName)
-		&& portName.Length <= 100
-		&& char.IsAsciiLetterOrDigit(portName[0])
-		&& portName.All(character =>
-			char.IsAsciiLetterOrDigit(character) || character is '_' or '-');
 }
 
 public sealed record JobInputFile(string InputName, Guid FileID);

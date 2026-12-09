@@ -17,7 +17,6 @@ interface WorkflowNodeDefinition {
   fileID: string | null
   x: number
   y: number
-  commandOverride: string | null
 }
 
 interface WorkflowEdgeDefinition {
@@ -41,7 +40,6 @@ interface WorkflowNodeResponse {
   fileID: string | null
   posX: number
   posY: number
-  commandOverride: string | null
 }
 
 interface WorkflowEdgeResponse {
@@ -149,7 +147,6 @@ function deserialize(workflow: WorkflowResponse): SavedWorkflow {
         checkedOutputs: edges
           .filter((edge) => edge.source === node.workflowNodeID && edge.sourceHandle)
           .map((edge) => edge.sourceHandle!),
-        commandOverride: node.commandOverride,
       },
     }
   })
@@ -182,7 +179,6 @@ export function serialize(
       fileID: isInput(node) ? fileIDsByNodeID[node.id] ?? node.data.fileID ?? null : null,
       x: Math.round(node.position.x),
       y: Math.round(node.position.y),
-      commandOverride: isTool(node) ? node.data.commandOverride ?? null : null,
     }
   })
 

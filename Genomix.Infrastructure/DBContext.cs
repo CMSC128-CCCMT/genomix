@@ -119,42 +119,42 @@ public class GenomixDbContext : DbContext
             e.Property(x => x.ImageReference).IsRequired().HasMaxLength(500);
             e.Property(x => x.Status).HasMaxLength(50).HasConversion<string>();
 
-            e.Property(x => x.InputFormats)
+            e.Property(x => x.InputPorts)
                 .HasColumnType("TEXT")
                 .HasConversion(
                     v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
                     v => string.IsNullOrWhiteSpace(v)
-                        ? new List<string>()
-                        : JsonSerializer.Deserialize<List<string>>(
-                            v, (JsonSerializerOptions?)null) ?? new List<string>()
+                        ? new List<ToolPort>()
+                        : JsonSerializer.Deserialize<List<ToolPort>>(
+                            v, (JsonSerializerOptions?)null) ?? new List<ToolPort>()
                 );
-            var inputFormats = e.Property(x => x.InputFormats);
-            inputFormats.Metadata.SetValueComparer(new ValueComparer<List<string>>(
+            var inputPorts = e.Property(x => x.InputPorts);
+            inputPorts.Metadata.SetValueComparer(new ValueComparer<List<ToolPort>>(
                 (left, right) => JsonSerializer.Serialize(left, (JsonSerializerOptions?)null) ==
                                  JsonSerializer.Serialize(right, (JsonSerializerOptions?)null),
                 value => JsonSerializer.Serialize(value, (JsonSerializerOptions?)null).GetHashCode(),
-                value => JsonSerializer.Deserialize<List<string>>(
+                value => JsonSerializer.Deserialize<List<ToolPort>>(
                     JsonSerializer.Serialize(value, (JsonSerializerOptions?)null),
-                    (JsonSerializerOptions?)null) ?? new List<string>()
+                    (JsonSerializerOptions?)null) ?? new List<ToolPort>()
             ));
 
-            e.Property(x => x.OutputFormats)
+            e.Property(x => x.OutputPorts)
                 .HasColumnType("TEXT")
                 .HasConversion(
                     v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
                     v => string.IsNullOrWhiteSpace(v)
-                        ? new List<string>()
-                        : JsonSerializer.Deserialize<List<string>>(
-                            v, (JsonSerializerOptions?)null) ?? new List<string>()
+                        ? new List<ToolPort>()
+                        : JsonSerializer.Deserialize<List<ToolPort>>(
+                            v, (JsonSerializerOptions?)null) ?? new List<ToolPort>()
                 );
-            var outputFormats = e.Property(x => x.OutputFormats);
-            outputFormats.Metadata.SetValueComparer(new ValueComparer<List<string>>(
+            var outputPorts = e.Property(x => x.OutputPorts);
+            outputPorts.Metadata.SetValueComparer(new ValueComparer<List<ToolPort>>(
                 (left, right) => JsonSerializer.Serialize(left, (JsonSerializerOptions?)null) ==
                                  JsonSerializer.Serialize(right, (JsonSerializerOptions?)null),
                 value => JsonSerializer.Serialize(value, (JsonSerializerOptions?)null).GetHashCode(),
-                value => JsonSerializer.Deserialize<List<string>>(
+                value => JsonSerializer.Deserialize<List<ToolPort>>(
                     JsonSerializer.Serialize(value, (JsonSerializerOptions?)null),
-                    (JsonSerializerOptions?)null) ?? new List<string>()
+                    (JsonSerializerOptions?)null) ?? new List<ToolPort>()
             ));
 
             e.Property(x => x.Command).IsRequired();
@@ -207,8 +207,6 @@ public class GenomixDbContext : DbContext
                 .IsRequired();
             e.Property(x => x.PosX).IsRequired();
             e.Property(x => x.PosY).IsRequired();
-            e.Property(x => x.CommandOverride);
-
             e.HasOne(x => x.Workflow)
                 .WithMany(x => x.Nodes)
                 .HasForeignKey(x => x.WorkflowID)

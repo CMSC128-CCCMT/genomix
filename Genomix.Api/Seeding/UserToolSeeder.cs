@@ -19,11 +19,10 @@ UserAccount {
 }
 
 Tool {
-	Guid toolID = "22222222-2222-2222-2222-222222222222"
-	string name = "Alpine test tool"
-	string description = "Local test tool record"
-	string imageDigest = ""
-	string imageReference = "alpine:3.21"
+	Guid toolID = "22222222-2222-2222-2222-222222222225"
+	string name = "FastQC"
+	string description = "Quality reports for FASTQ sequencing reads."
+	string imageReference = "biocontainers/fastqc:v0.11.9_cv8"
 	InstallStatus status = InstallStatus.NOT_INSTALLED
 	DateTime installedAt = DateTime.UtcNow
 }
@@ -48,20 +47,40 @@ public static class UserToolSeeder
 
 		var imageDigest = "sha256:7b8f85bb68da3a0905aa05f525bf41a5ac888844fcafcd3449427d3e88991a23";
 		var toolId = Guid.Parse("22222222-2222-2222-2222-222222222225");
-		if (!await db.Tools.AnyAsync(tool => tool.ToolID == toolId, cancellationToken))
+		var inputPorts = new List<ToolPort>
+		{
+			new("file", "Sequence reads", ["fastq", "fastq.gz"])
+		};
+		var outputPorts = new List<ToolPort>
+		{
+			new("report", "HTML report", ["html"]),
+			new("archive", "Raw data archive", ["zip"])
+		};
+		var seededTool = await db.Tools.SingleOrDefaultAsync(
+			tool => tool.ToolID == toolId,
+			cancellationToken);
+		if (seededTool is null)
 		{
 			db.Tools.Add(new Tool(
-				toolID : toolId,
-				name : "Alpine test tool",
-				description : "Local test tool record",
-				imageDigest : imageDigest,
-				imageReference : "biocontainers/fastqc:v0.11.9_cv8",
-				status : InstallStatus.NOT_INSTALLED,
-				installedAt : DateTime.UtcNow,
-				inputFormats : [".fastq"],
-				outputFormats : [".html", ".txt"],
-				command : "fastqc [[file]]"
-			));
+				toolId,
+				"FastQC",
+				"Quality reports for FASTQ sequencing reads.",
+				imageDigest,
+				"biocontainers/fastqc:v0.11.9_cv8",
+				InstallStatus.NOT_INSTALLED,
+				DateTime.UtcNow,
+				inputPorts,
+				outputPorts,
+				"fastqc [[file]] -o /tmp && cp /tmp/*_fastqc.html /out/report.html && cp /tmp/*_fastqc.zip /out/archive.zip"));
+		}
+		else
+		{
+			seededTool.Name = "FastQC";
+			seededTool.Description = "Quality reports for FASTQ sequencing reads.";
+			seededTool.ImageReference = "biocontainers/fastqc:v0.11.9_cv8";
+			seededTool.InputPorts = inputPorts;
+			seededTool.OutputPorts = outputPorts;
+			seededTool.Command = "fastqc [[file]] -o /tmp && cp /tmp/*_fastqc.html /out/report.html && cp /tmp/*_fastqc.zip /out/archive.zip";
 		}
 
 		await db.SaveChangesAsync(cancellationToken);

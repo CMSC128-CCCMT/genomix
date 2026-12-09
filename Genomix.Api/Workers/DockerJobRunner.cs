@@ -219,11 +219,7 @@ public sealed class DockerJobRunner : IJobRunner
 	}
 
 	private static bool IsValidPortName(string portName) =>
-		!string.IsNullOrWhiteSpace(portName)
-		&& portName.Length <= 100
-		&& char.IsAsciiLetterOrDigit(portName[0])
-		&& portName.All(character =>
-			char.IsAsciiLetterOrDigit(character) || character is '_' or '-');
+		ToolPort.IsValidId(portName);
 
 	private static string QuoteShellArgument(string argument) =>
 		$"'{argument.Replace("'", "'\\''", StringComparison.Ordinal)}'";

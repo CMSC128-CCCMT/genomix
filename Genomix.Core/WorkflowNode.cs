@@ -16,8 +16,6 @@ public class WorkflowNode
 	public int PosX { get; set; }
 	public int PosY { get; set; }
 
-	public string? CommandOverride { get; set; }
-
 	// for easy navigation
 	public Workflow? Workflow { get; set; }
 	public Tool? Tool { get; set; }
@@ -31,8 +29,7 @@ public class WorkflowNode
 		Guid? toolID,
 		Guid? fileID,
 		int posX,
-		int posY,
-		string? commandOverride
+		int posY
 	)
 	{
 		Type = type;
@@ -42,6 +39,5 @@ public class WorkflowNode
 		FileID = fileID;
 		PosX = posX;
 		PosY = posY;
-		CommandOverride = commandOverride;
 	}
 }

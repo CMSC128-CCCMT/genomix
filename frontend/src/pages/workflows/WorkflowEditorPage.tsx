@@ -14,27 +14,19 @@ import ToolkitPanel from '../../features/workflows/components/editor/ToolkitPane
 import RunPanel from '../../features/workflows/components/editor/RunPanel'
 import { EditorActionsContext } from '../../features/workflows/components/editor/EditorContext'
 import { WorkflowUnsavedContext } from '../../features/workflows/WorkflowUnsavedContext'
-import { getTool } from '../../features/workflows/components/editor/dummyTools'
 import { fileMatchesFormats, formatList, formatsCompatible } from '../../features/workflows/components/editor/formats'
 import { loadWorkflow, saveWorkflow as saveMockWorkflow, serialize } from '../../features/workflows/components/editor/mockStore'
+import { listTools } from '../../features/workflows/components/editor/toolApi'
 import {
   loadWorkflow as loadWorkflowFromApi,
   saveWorkflow as saveWorkflowToApi,
 } from '../../features/workflows/components/editor/saveWorkflow'
 import {
   isInput, isTool,
-  type DragPayload, type FlowNode, type InputNodeData, type OutputFile,
+  type DragPayload, type FlowNode, type InputNodeData, type OutputFile, type ToolDef,
 } from '../../features/workflows/components/editor/types'
 
 type Toast = { msg: string; kind: 'error' | 'info' }
-
-const outputFormats = (n: FlowNode | undefined, handle: string): string[] => {
-  if (!n) return []
-  if (isInput(n)) return n.data.formats
-  return getTool(n.data.toolId)?.outputs.find((p) => p.id === handle)?.formats ?? []
-}
-const inputFormats = (n: FlowNode | undefined, handle: string): string[] =>
-  n && isTool(n) ? getTool(n.data.toolId)?.inputs.find((p) => p.id === handle)?.formats ?? [] : []
 
 function reaches(edges: Edge[], from: string, to: string): boolean {
   const seen = new Set<string>()
@@ -72,6 +64,7 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
     remapNodeIDs,
   } = useInputUploads(workflowId, user!.userID)
   const [outputs, setOutputs] = useState<OutputFile[]>([])
+  const [tools, setTools] = useState<ToolDef[]>([])
   const [saving, setSaving] = useState(false)
   const [loadingWorkflow, setLoadingWorkflow] = useState(true)
   const [runDir, setRunDir] = useState(defaultRunDir)
@@ -83,6 +76,7 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
   const [savedSnapshot, setSavedSnapshot] = useState(snapshot)
   const dirty = snapshot !== savedSnapshot
   const workflowUnsaved = useContext(WorkflowUnsavedContext)
+  const setWorkflowUnsaved = workflowUnsaved.setUnsaved
   const blocker = useBlocker(dirty && !workflowUnsaved.allowLogout)
   const leaveDialog = useRef<HTMLDialogElement>(null)
   const keepEditing = () => {
@@ -95,8 +89,8 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
   const uploading = Object.values(uploads).some((u) => u.status === 'uploading')
 
   useLayoutEffect(() => {
-    workflowUnsaved.setUnsaved(dirty || uploading)
-  }, [dirty, uploading, workflowUnsaved.setUnsaved])
+    setWorkflowUnsaved(dirty || uploading)
+  }, [dirty, uploading, setWorkflowUnsaved])
 
   useEffect(() => {
     const dialog = leaveDialog.current
@@ -123,7 +117,44 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
 
   useEffect(() => {
     const controller = new AbortController()
-    setLoadingWorkflow(true)
+    void listTools(controller.signal)
+      .then((loadedTools) => {
+        if (!controller.signal.aborted) setTools(loadedTools)
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          notify(error instanceof Error ? error.message : 'Could not load tools.')
+        }
+      })
+
+    return () => controller.abort()
+  }, [notify])
+
+  const hasInstallingTool = tools.some((tool) => tool.status === 'INSTALLING')
+  useEffect(() => {
+    if (!hasInstallingTool) return
+
+    const controller = new AbortController()
+    const interval = window.setInterval(() => {
+      void listTools(controller.signal)
+        .then((loadedTools) => {
+          if (!controller.signal.aborted) setTools(loadedTools)
+        })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) {
+            notify(error instanceof Error ? error.message : 'Could not refresh tool status.')
+          }
+        })
+    }, 4000)
+
+    return () => {
+      controller.abort()
+      window.clearInterval(interval)
+    }
+  }, [hasInstallingTool, notify])
+
+  useEffect(() => {
+    const controller = new AbortController()
 
     void loadWorkflowFromApi(workflowId, controller.signal)
       .then(async (workflow) => {
@@ -170,6 +201,20 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
     setNodes,
   ])
 
+  const getTool = useCallback(
+    (toolId: string) => tools.find((tool) => tool.toolID === toolId),
+    [tools],
+  )
+  const outputFormats = useCallback((node: FlowNode | undefined, handle: string): string[] => {
+    if (!node) return []
+    if (isInput(node)) return node.data.formats
+    return getTool(node.data.toolId)?.outputs.find((port) => port.id === handle)?.formats ?? []
+  }, [getTool])
+  const inputFormats = useCallback((node: FlowNode | undefined, handle: string): string[] =>
+    node && isTool(node)
+      ? getTool(node.data.toolId)?.inputs.find((port) => port.id === handle)?.formats ?? []
+      : [], [getTool])
+
   /* ---------- connecting ---------- */
   const onConnect = useCallback((c: Connection) => {
     const { source, target, sourceHandle, targetHandle } = c
@@ -193,7 +238,7 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
     if (reaches(edges, target, source)) return notify('That connection would create a loop.')
 
     setEdges((es) => [...es, { id: `e-${crypto.randomUUID()}`, source, sourceHandle, target, targetHandle }])
-  }, [nodes, edges, notify, setEdges])
+  }, [nodes, edges, notify, setEdges, getTool, outputFormats])
 
   /* ---------- node actions ---------- */
   const addNode = useCallback((p: DragPayload, position: { x: number; y: number }) => {
@@ -217,6 +262,7 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
   }, [onNodesChange, removeUpload])
 
   const actions = useMemo(() => ({
+    tools,
     openSettings: setSettingsId,
     removeNode: (id: string) => {
       setNodes((ns) => ns.filter((n) => n.id !== id))
@@ -231,7 +277,7 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
         const checkedOutputs = has ? n.data.checkedOutputs.filter((x) => x !== portId) : [...n.data.checkedOutputs, portId]
         return { ...n, data: { ...n.data, checkedOutputs } }
       })),
-  }), [setNodes, setEdges, setFile])
+  }), [tools, setNodes, setEdges, setFile])
 
   const updateInput = (id: string, patch: Partial<InputNodeData>) => {
     setNodes((ns) => ns.map((n) => (n.id === id && isInput(n) ? { ...n, data: { ...n.data, ...patch } } : n)))
@@ -301,6 +347,9 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
     }
     for (const n of toolNodes) {
       const tool = getTool(n.data.toolId)
+      if (!tool || tool.status !== 'INSTALLED') {
+        return notify(`${tool?.name ?? 'A tool'} is not installed yet.`)
+      }
       for (const p of tool?.inputs ?? [])
         if (!edges.some((e) => e.target === n.id && e.targetHandle === p.id))
           return notify(`${tool?.name}: "${p.label}" isn't connected.`)
@@ -316,7 +365,7 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
           id: `${n.id}:${port.id}`,
           name: fileName,
           path: `${runDir}/${fileName}`,
-          content: `Placeholder result (fake run)\ntool: ${tool.name} ${tool.version}\noutput: ${port.label}\n`,
+          content: `Placeholder result (fake run)\ntool: ${tool.name}\noutput: ${port.label}\n`,
         })
       }
     }
@@ -365,7 +414,11 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
         </section>
 
         <aside className="wf-right">
-          <ToolkitPanel />
+          <ToolkitPanel
+            tools={tools}
+            onToolCreated={(tool) => setTools((current) => [...current.filter((item) => item.toolID !== tool.toolID), tool])}
+            onToolUpdated={(updatedTool) => setTools((current) => current.map((tool) => tool.toolID === updatedTool.toolID ? updatedTool : tool))}
+          />
           <RunPanel runDir={runDir} onRunDir={setRunDir} onRun={run} />
         </aside>
         <dialog

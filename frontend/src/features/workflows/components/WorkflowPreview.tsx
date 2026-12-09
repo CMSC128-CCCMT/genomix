@@ -1,4 +1,3 @@
-import { getTool } from './editor/dummyTools'
 import { loadWorkflow } from './editor/mockStore'
 import type { FlowNode } from './editor/types'
 
@@ -6,8 +5,7 @@ import type { FlowNode } from './editor/types'
 const NODE_W = 210
 const nodeH = (node: FlowNode) => {
   if (node.type === 'inputDataset') return 78
-  const tool = getTool(node.data.toolId)
-  return 34 + 44 * ((tool?.inputs.length ?? 0) + (tool?.outputs.length ?? 0) || 1)
+  return 34 + 44 * 2
 }
 
 /** Read-only miniature of a workflow's last saved version. */
