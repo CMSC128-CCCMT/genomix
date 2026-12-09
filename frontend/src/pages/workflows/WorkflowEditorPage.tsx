@@ -16,7 +16,11 @@ import { EditorActionsContext } from '../../features/workflows/components/editor
 import { WorkflowUnsavedContext } from '../../features/workflows/WorkflowUnsavedContext'
 import { getTool } from '../../features/workflows/components/editor/dummyTools'
 import { fileMatchesFormats, formatList, formatsCompatible } from '../../features/workflows/components/editor/formats'
-import { loadWorkflow, saveWorkflow, serialize } from '../../features/workflows/components/editor/mockStore'
+import { loadWorkflow, saveWorkflow as saveMockWorkflow, serialize } from '../../features/workflows/components/editor/mockStore'
+import {
+  loadWorkflow as loadWorkflowFromApi,
+  saveWorkflow as saveWorkflowToApi,
+} from '../../features/workflows/components/editor/saveWorkflow'
 import {
   isInput, isTool,
   type DragPayload, type FlowNode, type InputNodeData, type OutputFile,
@@ -59,8 +63,17 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initial?.edges ?? [])
   const [settingsId, setSettingsId] = useState<string | null>(null)
   const { user } = useAuth()
-  const { uploads, startUpload, retryUpload, removeUpload } = useInputUploads(workflowId, user!.userID)
+  const {
+    uploads,
+    startUpload,
+    retryUpload,
+    removeUpload,
+    restoreWorkflowFiles,
+    remapNodeIDs,
+  } = useInputUploads(workflowId, user!.userID)
   const [outputs, setOutputs] = useState<OutputFile[]>([])
+  const [saving, setSaving] = useState(false)
+  const [loadingWorkflow, setLoadingWorkflow] = useState(true)
   const [runDir, setRunDir] = useState(defaultRunDir)
   const [toast, setToast] = useState<Toast | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
@@ -107,6 +120,55 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
     window.clearTimeout(toastTimer.current)
     toastTimer.current = window.setTimeout(() => setToast(null), 3500)
   }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setLoadingWorkflow(true)
+
+    void loadWorkflowFromApi(workflowId, controller.signal)
+      .then(async (workflow) => {
+        if (!workflow || controller.signal.aborted) return
+
+        setName(workflow.name)
+        setNodes(workflow.nodes)
+        setEdges(workflow.edges)
+        saveMockWorkflow(workflowId, workflow)
+        setSavedSnapshot(JSON.stringify(serialize(workflow.name, workflow.nodes, workflow.edges)))
+
+        const files = workflow.nodes.flatMap((node) =>
+          isInput(node) && node.data.fileID
+            ? [{ nodeID: node.id, fileID: node.data.fileID }]
+            : [],
+        )
+        if (files.length > 0) {
+          try {
+            await restoreWorkflowFiles(files, controller.signal)
+          } catch (error) {
+            if (!controller.signal.aborted) {
+              notify(error instanceof Error
+                ? `Workflow loaded, but an input file could not be restored: ${error.message}`
+                : 'Workflow loaded, but an input file could not be restored.')
+            }
+          }
+        }
+      })
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          notify(error instanceof Error ? error.message : 'Could not load workflow.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingWorkflow(false)
+      })
+
+    return () => controller.abort()
+  }, [
+    workflowId,
+    notify,
+    restoreWorkflowFiles,
+    setEdges,
+    setNodes,
+  ])
 
   /* ---------- connecting ---------- */
   const onConnect = useCallback((c: Connection) => {
@@ -190,10 +252,41 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
   }
 
   /* ---------- save / run ---------- */
-  const save = () => {
-    saveWorkflow(workflowId, serialize(name, nodes, edges))
-    setSavedSnapshot(snapshot)
-    notify('Saved in this browser (no backend yet).', 'info')
+  const save = async () => {
+    if (saving) return
+
+    setSaving(true)
+    try {
+      const fileIDsByNodeID = Object.fromEntries(
+        Object.entries(uploads).map(([nodeID, upload]) => [nodeID, upload.fileID]),
+      )
+      const saved = await saveWorkflowToApi(workflowId, name, nodes, edges, fileIDsByNodeID)
+      const nodeIDs = Object.fromEntries(
+        saved.nodes.map((node) => [node.clientID, node.workflowNodeID]),
+      )
+      const savedNodes = nodes.map((node) => ({
+        ...node,
+        id: nodeIDs[node.id] ?? node.id,
+      }))
+      const savedEdges = edges.map((edge) => ({
+        ...edge,
+        source: nodeIDs[edge.source] ?? edge.source,
+        target: nodeIDs[edge.target] ?? edge.target,
+      }))
+
+      remapNodeIDs(nodeIDs)
+      setNodes(savedNodes)
+      setEdges(savedEdges)
+      setSettingsId((current) => current ? nodeIDs[current] ?? current : null)
+      const savedGraph = serialize(name, savedNodes, savedEdges)
+      saveMockWorkflow(workflowId, savedGraph)
+      setSavedSnapshot(JSON.stringify(savedGraph))
+      notify('Workflow saved to the server.', 'info')
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Could not save workflow.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   const run = () => {
@@ -257,7 +350,9 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
                 <span aria-hidden>✎</span>
               </label>
             </div>
-            <button className="wf-save" onClick={save}>Save</button>
+            <button className="wf-save" onClick={save} disabled={saving || loadingWorkflow}>
+              {loadingWorkflow ? 'Loading…' : saving ? 'Saving…' : 'Save'}
+            </button>
           </header>
           <EditorCanvas
             nodes={nodes} edges={edges}

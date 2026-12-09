@@ -22,11 +22,13 @@ export type InputNodeData = {
   label: string
   formats: string[] // empty = accepts anything
   annotation: string
+  fileID?: string
 }
 export type ToolNodeData = {
   step: number
   toolId: string
   checkedOutputs: string[] // output port ids the user ticked
+  commandOverride?: string | null
 }
 
 export type InputFlowNode = Node<InputNodeData, 'inputDataset'>
