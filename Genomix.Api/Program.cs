@@ -33,8 +33,11 @@ builder.WebHost.ConfigureKestrel(options =>
 
 builder.Services.AddSingleton<IJobRunner, DockerJobRunner>();
 builder.Services.AddScoped<IFileSaveService, FileSaveService>();
+builder.Services.AddScoped<IPipelineRunService, PipelineRunService>();
+builder.Services.AddScoped<JobCreationService>();
 builder.Services.AddSingleton<IStorageService, LocalStorageService>();
 builder.Services.AddHostedService<JobWorker>();
+builder.Services.AddHostedService<PipelineRunWorker>();
 builder.Services.AddSingleton<ToolInstallQueue>();
 builder.Services.AddHostedService<ToolInstallWorker>();
 
