@@ -56,6 +56,30 @@ internal static class WorkflowEndpoints
 		}).WithName("GetWorkflowById");
 
 
+		// --->> DELETE endpoint at /api/workflows/<id> {i}
+		workflows.MapDelete("/{id:guid}", async (
+			Guid id,
+			GenomixDbContext db,
+			CancellationToken cancellationToken
+		) =>
+		{
+			var result = await db.Workflows
+				.AsNoTracking()
+				.Where(w => w.WorkflowID == id)
+				.SingleOrDefaultAsync(cancellationToken);
+
+			if (result is null)
+			{
+				return (IResult)Results.NotFound();
+			}
+
+			db.Workflows.Remove(result);
+			await db.SaveChangesAsync();
+			return Results.Ok(result);
+			
+		}).WithName("GetWorkflowById");
+
+
 		// --->> POST endpoint at /api/workflows {r}
 		workflows.MapPost("", async (
 			CreateWorkflowRequest request,
