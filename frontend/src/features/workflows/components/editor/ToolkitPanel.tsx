@@ -18,12 +18,29 @@ function startDrag(e: DragEvent, payload: DragPayload) {
   e.dataTransfer.effectAllowed = 'move'
 }
 
+function makePortId(label: string, usedIds: Set<string>): string {
+  const base = label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 100) || 'port'
+  let candidate = base
+  let suffix = 2
+  while (usedIds.has(candidate)) {
+    const suffixText = `_${suffix++}`
+    candidate = `${base.slice(0, 100 - suffixText.length)}${suffixText}`
+  }
+  usedIds.add(candidate)
+  return candidate
+}
+
 function toPorts(ports: PortDraft[]): ToolPort[] {
-  return ports.map((port) => ({
-    id: port.id.trim(),
-    label: port.label.trim(),
-    formats: port.formats.split(',').map((format) => format.trim()).filter(Boolean),
-  }))
+  const usedIds = new Set(ports.map((port) => port.id).filter(Boolean))
+  return ports.map((port) => {
+    const id = port.id || makePortId(port.label, usedIds)
+    usedIds.add(id)
+    return {
+      id,
+      label: port.label.trim(),
+      formats: port.formats.split(',').map((format) => format.trim()).filter(Boolean),
+    }
+  })
 }
 
 function PortFields({
@@ -36,7 +53,13 @@ function PortFields({
   onChange: (ports: PortDraft[]) => void
 }) {
   const update = (index: number, patch: Partial<PortDraft>) =>
-    onChange(ports.map((port, i) => (i === index ? { ...port, ...patch } : port)))
+    onChange(ports.map((port, i) => {
+      if (i !== index) return port
+      const id = port.id || (patch.label ? makePortId(patch.label, new Set(
+        ports.filter((_, portIndex) => portIndex !== index).map((other) => other.id).filter(Boolean),
+      )) : '')
+      return { ...port, ...patch, id }
+    }))
 
   return (
     <fieldset className="wf-tool-port-fields">
@@ -44,19 +67,21 @@ function PortFields({
       {ports.map((port, index) => (
         <div className="wf-tool-port-row" key={`${title}-${index}`}>
           <input
-            aria-label={`${title} port ID`}
-            placeholder="port ID"
-            value={port.id}
-            onChange={(event) => update(index, { id: event.target.value })}
-            required
-          />
-          <input
             aria-label={`${title} port label`}
             placeholder="Label"
             value={port.label}
             onChange={(event) => update(index, { label: event.target.value })}
             required
           />
+          <small className="wf-tool-port-key">
+            {port.id
+              ? <>Key: <code>{port.id}</code></>
+              : port.label
+                ? <>Key: <code>{makePortId(port.label, new Set(
+                  ports.filter((_, portIndex) => portIndex !== index).map((other) => other.id).filter(Boolean),
+                ))}</code></>
+                : 'Enter a label to generate the key.'}
+          </small>
           <input
             aria-label={`${title} port formats`}
             placeholder="fastq, fastq.gz (blank = any)"
@@ -125,7 +150,7 @@ function ToolCreationForm({ onToolCreated }: Pick<Props, 'onToolCreated'>) {
           Command
           <textarea name="command" required rows={3} />
         </label>
-        <p className="wf-hint">Use [[inputPortId]] for inputs and write outputs to /out as portId.extension.</p>
+        <p className="wf-hint">Use the generated keys shown above inside [[key]]. Write outputs to /out as key.extension.</p>
         {error && <p className="wf-field-error" role="alert">{error}</p>}
         <button type="submit" disabled={submitting}>{submitting ? 'Submitting…' : 'Register tool'}</button>
       </form>

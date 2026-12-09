@@ -147,7 +147,9 @@
 .wf-tool-port-fields { min-width: 0; margin: 0; padding: 6px; border: 1px solid var(--wf-border); border-radius: 4px; }
 .wf-tool-port-fields legend { font-weight: 600; }
 .wf-tool-port-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 4px; margin-bottom: 5px; }
-.wf-tool-port-row input:nth-of-type(3) { grid-column: 1 / 4; }
+.wf-tool-port-key { grid-column: 1 / 4; color: var(--wf-muted); font-size: 11px; }
+.wf-tool-port-key code { color: var(--wf-ink); font-weight: 600; }
+.wf-tool-port-row input:nth-of-type(2) { grid-column: 1 / 4; }
 .wf-tool-port-row .wf-icon-btn { grid-column: 3; grid-row: 1; justify-self: end; }
 .wf-tool-port-fields > .wf-link-btn { margin: 2px 0; }
 .wf-tool-create .wf-hint { font-size: 11px; }
