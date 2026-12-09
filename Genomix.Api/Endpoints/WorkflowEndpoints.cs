@@ -23,12 +23,39 @@ internal static class WorkflowEndpoints
 					w.WorkflowID,
 					w.Name,
 					w.CreatedAt,
-					w.ModifiedAt
+					w.ModifiedAt,
+					w.Nodes,
+					w.Edges
 				))
 				.ToListAsync(cancellationToken);
 			
 			return Results.Ok(results);
 		}).WithName("GetWorkflows");
+
+
+		// --->> GET endpoint at /api/workflows/<id> {g}
+		workflows.MapGet("/{id:guid}", async (
+			Guid id,
+			GenomixDbContext db,
+			CancellationToken cancellationToken
+		) =>
+		{
+			var result = await db.Workflows
+				.AsNoTracking()
+				.Where(w => w.WorkflowID == id)
+				.Select(w => new WorkflowSummary(
+					w.WorkflowID,
+					w.Name,
+					w.CreatedAt,
+					w.ModifiedAt,
+					w.Nodes,
+					w.Edges
+				))
+				.SingleOrDefaultAsync(cancellationToken);
+
+			return result is null ? (IResult)Results.NotFound() : Results.Ok(result);
+			
+		}).WithName("GetWorkflowById");
 
 
 		// --->> POST endpoint at /api/workflows {r}
@@ -228,7 +255,9 @@ public sealed record WorkflowSummary(
 	Guid WorkflowID,
 	string Name,
 	DateTime CreatedAt,
-	DateTime ModifiedAt
+	DateTime ModifiedAt,
+	ICollection<WorkflowNode> Nodes,
+	ICollection<WorkflowEdge> Edges
 );
 
 
