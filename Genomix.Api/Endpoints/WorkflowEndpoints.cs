@@ -19,13 +19,11 @@ internal static class WorkflowEndpoints
 			var results = await db.Workflows
 				.AsNoTracking()
 				.OrderBy(workflow => workflow.CreatedAt)
-				.Select(w => new WorkflowSummary(
+				.Select(w => new WorkflowListSummary(
 					w.WorkflowID,
 					w.Name,
 					w.CreatedAt,
-					w.ModifiedAt,
-					w.Nodes,
-					w.Edges
+					w.ModifiedAt
 				))
 				.ToListAsync(cancellationToken);
 			
@@ -56,6 +54,30 @@ internal static class WorkflowEndpoints
 			return result is null ? (IResult)Results.NotFound() : Results.Ok(result);
 			
 		}).WithName("GetWorkflowById");
+
+
+		// --->> DELETE endpoint at /api/workflows/<id> {i}
+		workflows.MapDelete("/{id:guid}", async (
+			Guid id,
+			GenomixDbContext db,
+			CancellationToken cancellationToken
+		) =>
+		{
+			var result = await db.Workflows
+				.AsNoTracking()
+				.Where(w => w.WorkflowID == id)
+				.SingleOrDefaultAsync(cancellationToken);
+
+			if (result is null)
+			{
+				return (IResult)Results.NotFound();
+			}
+
+			db.Workflows.Remove(result);
+			await db.SaveChangesAsync();
+			return Results.Ok(result);
+			
+		}).WithName("DeleteWorkflowById");
 
 
 		// --->> POST endpoint at /api/workflows {r}
@@ -258,6 +280,13 @@ public sealed record WorkflowSummary(
 	DateTime ModifiedAt,
 	ICollection<WorkflowNode> Nodes,
 	ICollection<WorkflowEdge> Edges
+);
+
+public sealed record WorkflowListSummary(
+	Guid WorkflowID,
+	string Name,
+	DateTime CreatedAt,
+	DateTime ModifiedAt
 );
 
 

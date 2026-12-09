@@ -126,7 +126,7 @@ button { font: inherit; cursor: pointer; }
 .workflow-guide li p { margin: .2rem 0 0; color: var(--muted); font-size: .82rem; line-height: 1.45; }
 
 /* Workflow cards */
-.cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem; }
+.cards { display: flex; flex-wrap: wrap; justify-content: left; gap: 1.5rem; }
 .wf-card {
   width: 260px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
   padding: .75rem; display: flex; flex-direction: column; gap: .75rem;
@@ -154,12 +154,21 @@ button { font: inherit; cursor: pointer; }
 .wf-new-plus { font-size: 3.5rem; line-height: 1; }
 
 /* Workflow card actions */
+.wf-card-actions { display: flex; flex: none; gap: .4rem; }
 .wf-edit {
-  flex: none; min-height: 32px; padding: 0 1rem; border: 1px solid var(--blue-deep); border-radius: 6px;
+  display: grid; width: 32px; min-height: 32px; padding: 0; place-items: center;
+  border: 1px solid var(--blue-deep); border-radius: 6px;
   background: var(--blue-deep); color: #fff; font-weight: 600;
 }
-.wf-edit:hover:not(:disabled) { background: var(--blue-deep-hover); border-color: var(--blue-deep-hover); }
+.wf-edit:hover:not(:disabled) { background: #929feb; border-color: var(--blue-deep-hover); }
 .wf-edit:disabled { opacity: .5; cursor: default; }
+.wf-delete {
+  display: grid; width: 32px; min-height: 32px; padding: 0; place-items: center;
+  border: 1px solid #b42318; border-radius: 6px; background: #b42318; color: #fff;
+}
+.wf-delete:hover:not(:disabled) { background: #d17676; border-color: #8f1d14; }
+.wf-delete:disabled { opacity: .5; cursor: default; }
+.wf-action-icon { display: block; width: 18px; height: 18px; filter: brightness(0) invert(1); }
 @media (max-width: 640px) {
   .main { padding: 1rem; }
   .workflows-heading { align-items: stretch; flex-direction: column; gap: .9rem; }

@@ -46,3 +46,12 @@ export function saveWorkflow(id: string, wf: SavedWorkflow) {
     /* storage unavailable: ignore in mock mode */
   }
 }
+
+export function removeWorkflow(id: string) {
+  try {
+    localStorage.removeItem(key(id))
+    localStorage.removeItem(`genomix.mock.inputs.${id}`)
+  } catch {
+    /* storage unavailable: ignore local cache cleanup */
+  }
+}
