@@ -1,22 +1,42 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { createWorkflow } from '../../features/workflows/components/editor/saveWorkflow'
+import {
+  createWorkflow,
+  listWorkflows,
+  type WorkflowListItem,
+} from '../../features/workflows/components/editor/saveWorkflow'
 import WorkflowPreview from '../../features/workflows/components/WorkflowPreview'
-import { loadWorkflow } from '../../features/workflows/components/editor/mockStore'
-
-const SAMPLE = [
-  { id: 'workflow-1', name: 'Workflow 1' },
-  { id: 'workflow-2', name: 'Workflow 2' },
-]
 
 export default function WorkflowsIndexPage() {
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
+  const [workflows, setWorkflows] = useState<WorkflowListItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
   const q = query.trim().toLowerCase()
-  const shown = SAMPLE.filter((workflow) => !q || workflow.name.toLowerCase().includes(q))
-  const hasSaved = SAMPLE.some((workflow) => loadWorkflow(workflow.id))
+  const shown = workflows.filter((workflow) => !q || workflow.name.toLowerCase().includes(q))
+  const hasSaved = workflows.length > 0
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setLoading(true)
+    setLoadError(null)
+
+    void listWorkflows(controller.signal)
+      .then(setWorkflows)
+      .catch((error: unknown) => {
+        if (!controller.signal.aborted) {
+          setLoadError(error instanceof Error ? error.message : 'Could not load workflows.')
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false)
+      })
+
+    return () => controller.abort()
+  }, [])
 
   const createBlankWorkflow = async () => {
     setCreating(true)
@@ -50,8 +70,10 @@ export default function WorkflowsIndexPage() {
       </header>
 
       {createError && <p role="alert">{createError}</p>}
+      {loadError && <p role="alert">{loadError}</p>}
+      {loading && <p className="workflows-none">Loading workflows…</p>}
 
-      {!hasSaved && (
+      {!loading && !loadError && !hasSaved && (
         <aside className="workflow-guide" aria-labelledby="workflow-guide-title">
           <p className="workflows-eyebrow">Getting started</p>
           <h2 id="workflow-guide-title">Build a workflow in a few steps</h2>
@@ -80,16 +102,16 @@ export default function WorkflowsIndexPage() {
           </article>
 
           {shown.map((workflow) => (
-            <article className="wf-card" key={workflow.id}>
+            <article className="wf-card" key={workflow.workflowID}>
               <div className="wf-preview">
-                <WorkflowPreview workflowId={workflow.id} name={workflow.name} />
+                <WorkflowPreview workflowId={workflow.workflowID} name={workflow.name} />
               </div>
               <div className="wf-card-foot">
                 <h2 title={workflow.name}>{workflow.name}</h2>
                 <button
                   type="button"
                   className="wf-edit"
-                  onClick={() => navigate(`/workflows/${workflow.id}`, { state: { name: workflow.name } })}
+                  onClick={() => navigate(`/workflows/${workflow.workflowID}`, { state: { name: workflow.name } })}
                 >
                   Edit
                 </button>
@@ -97,7 +119,11 @@ export default function WorkflowsIndexPage() {
             </article>
           ))}
         </div>
-        {q && shown.length === 0 && <p className="workflows-none">No workflows match “{query}”.</p>}
+        {!loading && !loadError && shown.length === 0 && (
+          <p className="workflows-none">
+            {q ? `No workflows match “${query}”.` : 'No workflows yet.'}
+          </p>
+        )}
       </section>
     </div>
   )

@@ -57,6 +57,13 @@ export interface CreateWorkflowResponse {
   name: string
 }
 
+export interface WorkflowListItem {
+  workflowID: string
+  name: string
+  createdAt: string
+  modifiedAt: string
+}
+
 export interface SaveWorkflowResponse {
   workflowID: string
   nodes: Array<{
@@ -70,6 +77,10 @@ export async function createWorkflow(name: string): Promise<CreateWorkflowRespon
     method: 'POST',
     body: JSON.stringify({ name }),
   })
+}
+
+export async function listWorkflows(signal?: AbortSignal): Promise<WorkflowListItem[]> {
+  return api<WorkflowListItem[]>('/api/workflows', { signal })
 }
 
 export async function loadWorkflow(

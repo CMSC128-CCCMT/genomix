@@ -19,13 +19,11 @@ internal static class WorkflowEndpoints
 			var results = await db.Workflows
 				.AsNoTracking()
 				.OrderBy(workflow => workflow.CreatedAt)
-				.Select(w => new WorkflowSummary(
+				.Select(w => new WorkflowListSummary(
 					w.WorkflowID,
 					w.Name,
 					w.CreatedAt,
-					w.ModifiedAt,
-					w.Nodes,
-					w.Edges
+					w.ModifiedAt
 				))
 				.ToListAsync(cancellationToken);
 			
@@ -258,6 +256,13 @@ public sealed record WorkflowSummary(
 	DateTime ModifiedAt,
 	ICollection<WorkflowNode> Nodes,
 	ICollection<WorkflowEdge> Edges
+);
+
+public sealed record WorkflowListSummary(
+	Guid WorkflowID,
+	string Name,
+	DateTime CreatedAt,
+	DateTime ModifiedAt
 );
 
 

@@ -99,7 +99,7 @@ button { font: inherit; cursor: pointer; }
 .workflow-guide li p { margin: .2rem 0 0; color: var(--muted); font-size: .82rem; line-height: 1.45; }
 
 /* Workflow cards */
-.cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 1.5rem; }
+.cards { display: flex; flex-wrap: wrap; justify-content: left; gap: 1.5rem; }
 .wf-card {
   width: 260px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
   padding: .75rem; display: flex; flex-direction: column; gap: .75rem;
