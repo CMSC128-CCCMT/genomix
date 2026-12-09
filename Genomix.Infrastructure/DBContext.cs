@@ -123,8 +123,10 @@ public class GenomixDbContext : DbContext
                 .HasColumnType("TEXT")
                 .HasConversion(
                     v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
-                    v => JsonSerializer.Deserialize<List<string>>(
-                        v, (JsonSerializerOptions?)null) ?? new List<string>()
+                    v => string.IsNullOrWhiteSpace(v)
+                        ? new List<string>()
+                        : JsonSerializer.Deserialize<List<string>>(
+                            v, (JsonSerializerOptions?)null) ?? new List<string>()
                 );
             var inputFormats = e.Property(x => x.InputFormats);
             inputFormats.Metadata.SetValueComparer(new ValueComparer<List<string>>(
@@ -140,8 +142,10 @@ public class GenomixDbContext : DbContext
                 .HasColumnType("TEXT")
                 .HasConversion(
                     v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
-                    v => JsonSerializer.Deserialize<List<string>>(
-                        v, (JsonSerializerOptions?)null) ?? new List<string>()
+                    v => string.IsNullOrWhiteSpace(v)
+                        ? new List<string>()
+                        : JsonSerializer.Deserialize<List<string>>(
+                            v, (JsonSerializerOptions?)null) ?? new List<string>()
                 );
             var outputFormats = e.Property(x => x.OutputFormats);
             outputFormats.Metadata.SetValueComparer(new ValueComparer<List<string>>(

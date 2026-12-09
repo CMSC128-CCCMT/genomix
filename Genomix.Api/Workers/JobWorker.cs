@@ -1,8 +1,10 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Genomix.Api.Services;
 using Genomix.Core.Entities;
 using Genomix.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using System.Text.RegularExpressions;
 
 namespace Genomix.Api.Workers;
 
@@ -18,21 +20,25 @@ public sealed class JobWorker : BackgroundService
 {
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly IJobRunner _runner;
+    private readonly IStorageService _storage;
     private readonly ILogger<JobWorker> _logger;
 
     public JobWorker(
         IServiceScopeFactory scopeFactory,
         IJobRunner runner,
+        IStorageService storage,
         ILogger<JobWorker> logger)
     {
         _scopeFactory = scopeFactory;
         _runner = runner;
+        _storage = storage;
         _logger = logger;
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         _logger.LogInformation("Job worker started");
+        await MarkInterruptedJobsFailedAsync(stoppingToken);
 
         while (!stoppingToken.IsCancellationRequested)
         {
@@ -64,6 +70,8 @@ public sealed class JobWorker : BackgroundService
 
         var job = await db.Jobs
             .Include(candidate => candidate.Tool)
+            .Include(candidate => candidate.Inputs)
+                .ThenInclude(input => input.File)
             .Where(candidate => candidate.Status == JobStatus.QUEUED)
             .OrderBy(candidate => candidate.CreatedAt)
             .FirstOrDefaultAsync(cancellationToken);
@@ -77,9 +85,11 @@ public sealed class JobWorker : BackgroundService
         job.StartedAt = DateTime.UtcNow;
         await db.SaveChangesAsync(cancellationToken);
 
+        var storedFileIds = new List<Guid>();
+        JobRunResult? result = null;
         try
         {
-            var result = await _runner.RunAsync(job, cancellationToken);
+            result = await _runner.RunAsync(job, cancellationToken);
 
             job.ContainerID = result.ContainerId;
             job.ExitCode = result.ExitCode;
@@ -92,23 +102,151 @@ public sealed class JobWorker : BackgroundService
             {
                 job.ErrorMessage = $"Runner exited with code {result.ExitCode}.";
             }
+
+			if (job.Status == JobStatus.FINISHED && result.OutputDirectory is not null)
+			{
+				var outputFiles = Directory.EnumerateFiles(
+					result.OutputDirectory,
+					"*",
+					SearchOption.TopDirectoryOnly).ToList();
+				var outputNames = new HashSet<string>(StringComparer.Ordinal);
+
+				foreach (var outputPath in outputFiles)
+				{
+					var outputName = GetOutputPortName(outputPath);
+					if (!outputNames.Add(outputName))
+					{
+						throw new InvalidDataException(
+							$"Job {job.JobID} produced more than one file for output port '{outputName}'.");
+					}
+
+					var fileId = Guid.NewGuid();
+					var storedFile = await _storage.StoreJobOutputFileAsync(
+						outputPath,
+						fileId,
+						cancellationToken);
+					storedFileIds.Add(fileId);
+
+					var file = new FileRecord(
+						fileID: fileId,
+						producerID: job.JobID,
+						uploaderID: job.RequesterID,
+						originalFileName: Path.GetFileName(outputPath),
+						serverPath: storedFile.Path,
+						createdAt: DateTime.UtcNow,
+						format: Path.GetExtension(outputPath),
+						size: new FileInfo(storedFile.Path).Length,
+						checksum: storedFile.Checksum);
+
+					db.Files.Add(file);
+					db.JobOutputs.Add(new JobOutput(
+						Guid.NewGuid(),
+						job.JobID,
+						fileId,
+						outputName));
+				}
+			}
+
+			await db.SaveChangesAsync(cancellationToken);
+
+			if (result.OutputDirectory is not null)
+			{
+				DeleteJobWorkspace(job.JobID);
+			}
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
+			DeleteStoredFiles(storedFileIds);
+			DeleteJobWorkspace(job.JobID);
             throw;
         }
         catch (Exception exception)
         {
-            job.Status = JobStatus.FAILED;
-            job.FinishedAt = DateTime.UtcNow;
-            job.ErrorMessage = exception.Message;
+			DeleteStoredFiles(storedFileIds);
+			DeleteJobWorkspace(job.JobID);
+			db.ChangeTracker.Clear();
+			var failedJob = await db.Jobs.SingleAsync(
+				candidate => candidate.JobID == job.JobID,
+				cancellationToken);
+			failedJob.Status = JobStatus.FAILED;
+			failedJob.FinishedAt = DateTime.UtcNow;
+			failedJob.ErrorMessage = exception.Message;
+			await db.SaveChangesAsync(cancellationToken);
 
             _logger.LogError(exception, "Job {JobId} failed", job.JobID);
         }
 
-        await db.SaveChangesAsync(cancellationToken);
         return true;
     }
+
+	private async Task MarkInterruptedJobsFailedAsync(CancellationToken cancellationToken)
+	{
+		await using var scope = _scopeFactory.CreateAsyncScope();
+		var db = scope.ServiceProvider.GetRequiredService<GenomixDbContext>();
+		await db.Jobs
+			.Where(job => job.Status == JobStatus.RUNNING)
+			.ExecuteUpdateAsync(
+				updates => updates
+					.SetProperty(job => job.Status, JobStatus.FAILED)
+					.SetProperty(job => job.FinishedAt, DateTime.UtcNow)
+					.SetProperty(job => job.ErrorMessage, "The server restarted while this job was running."),
+				cancellationToken);
+	}
+
+	private void DeleteStoredFiles(IEnumerable<Guid> fileIds)
+	{
+		foreach (var fileId in fileIds)
+		{
+			try
+			{
+				_storage.DeleteCompletedFile(fileId);
+			}
+			catch (IOException exception)
+			{
+				_logger.LogError(exception, "Could not remove output file {FileId} after job failure", fileId);
+			}
+			catch (UnauthorizedAccessException exception)
+			{
+				_logger.LogError(exception, "Could not remove output file {FileId} after job failure", fileId);
+			}
+		}
+	}
+
+	private void DeleteJobWorkspace(Guid jobId)
+	{
+		try
+		{
+			_storage.DeleteJobWorkspace(jobId);
+		}
+		catch (IOException exception)
+		{
+			_logger.LogWarning(exception, "Could not remove workspace for job {JobId}", jobId);
+		}
+		catch (UnauthorizedAccessException exception)
+		{
+			_logger.LogWarning(exception, "Could not remove workspace for job {JobId}", jobId);
+		}
+	}
+
+	private static string GetOutputPortName(string outputPath)
+	{
+		var fileName = Path.GetFileName(outputPath);
+		var separator = fileName.IndexOf('.');
+		if (separator <= 0 || separator == fileName.Length - 1)
+		{
+			throw new InvalidDataException(
+				$"Output '{fileName}' must be named <outputPortId>.<extension>.");
+		}
+
+		var outputName = fileName[..separator];
+		if (!Regex.IsMatch(outputName, @"^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$"))
+		{
+			throw new InvalidDataException(
+				$"Output file '{fileName}' does not start with a valid output port ID.");
+		}
+
+		return outputName;
+	}
 }
 
 // !!old implementation!!

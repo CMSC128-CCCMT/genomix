@@ -10,7 +10,10 @@ implementation that uses the job’s tool image.
 */
 
 
-public sealed record JobRunResult(string ContainerId, int ExitCode);
+public sealed record JobRunResult(
+	string ContainerId,
+	int ExitCode,
+	string? OutputDirectory = null);
 
 public sealed class FakeJobRunner : IJobRunner
 {

@@ -102,39 +102,102 @@ internal static class WorkflowEndpoints
 				{
 					return Results.BadRequest(new { message = "An edge references a node client ID that was not submitted." });
 				}
+
+				if (!IsValidPortName(edgeDefinition.SourceOutputName)
+					|| !IsValidPortName(edgeDefinition.DestinationInputName))
+				{
+					return Results.BadRequest(new { message = "Edges require valid source-output and destination-input port names." });
+				}
 			}
-			
-			// create new WorkflowNode for every item in nodeDefinitions
+
+			if (request.EdgeDefinitions
+				.GroupBy(edge => (edge.DestinationClientID, edge.DestinationInputName))
+				.Any(group => group.Count() > 1))
+			{
+				return Results.BadRequest(new { message = "A node input port can only have one incoming edge." });
+			}
+
+			foreach (var nodeDefinition in request.NodeDefinitions)
+			{
+				if (nodeDefinition.Type == Genomix.Core.Entities.Type.TOOL
+					&& (nodeDefinition.ToolID is null || nodeDefinition.FileID is not null))
+				{
+					return Results.BadRequest(new { message = "Tool nodes must reference a tool and cannot reference a file." });
+				}
+
+				if (nodeDefinition.Type == Genomix.Core.Entities.Type.INPUT
+					&& nodeDefinition.ToolID is not null)
+				{
+					return Results.BadRequest(new { message = "Input nodes cannot reference a tool." });
+				}
+			}
+
+			var toolIds = request.NodeDefinitions
+				.Where(node => node.ToolID is not null)
+				.Select(node => node.ToolID!.Value)
+				.Distinct()
+				.ToList();
+			if (await db.Tools.CountAsync(tool => toolIds.Contains(tool.ToolID), cancellationToken) != toolIds.Count)
+			{
+				return Results.BadRequest(new { message = "One or more workflow tools were not found." });
+			}
+
+			var fileIds = request.NodeDefinitions
+				.Where(node => node.FileID is not null)
+				.Select(node => node.FileID!.Value)
+				.Distinct()
+				.ToList();
+			if (await db.Files.CountAsync(file => fileIds.Contains(file.FileID), cancellationToken) != fileIds.Count)
+			{
+				return Results.BadRequest(new { message = "One or more input files were not found." });
+			}
+
+			var hasActiveRun = await db.PipelineRuns.AnyAsync(
+				run => run.WorkflowID == request.WorkflowID
+					&& (run.Status == PipelineRunStatus.QUEUED || run.Status == PipelineRunStatus.RUNNING),
+				cancellationToken);
+			if (hasActiveRun)
+			{
+				return Results.Conflict(new { message = "A workflow cannot be changed while one of its pipeline runs is active." });
+			}
+
 			var newNodes = request.NodeDefinitions.Select(nodeDefinition =>
 				new WorkflowNode(
-					type: Genomix.Core.Entities.Type.TOOL,
+					type: nodeDefinition.Type,
 					workflowNodeID: nodeIdsByClientId[nodeDefinition.ClientID],
 					workflowID		: request.WorkflowID,
 					toolID			: nodeDefinition.ToolID,
-					fileID			: null,
+					fileID			: nodeDefinition.FileID,
 					posX			: nodeDefinition.X,
 					posY			: nodeDefinition.Y,
-					commandOverride: null
+					commandOverride: nodeDefinition.CommandOverride
 				)
 			).ToList();
 
-			// create new WorkflowEdge for every item in edgeDefinitions
 			var newEdges = request.EdgeDefinitions.Select(edgeDefinition =>
 				new WorkflowEdge(
 					workflowEdgeID: Guid.NewGuid(),
 					workflowID		: request.WorkflowID,
 					sourceNodeID	: nodeIdsByClientId[edgeDefinition.SourceClientID],
-					destinationNodeID: nodeIdsByClientId[edgeDefinition.DestinationClientID]
+					destinationNodeID: nodeIdsByClientId[edgeDefinition.DestinationClientID],
+					sourceOutputName: edgeDefinition.SourceOutputName,
+					destinationInputName: edgeDefinition.DestinationInputName
 				)
 			).ToList();
 
-			// save the name as well, and mark it as modified now
+			var existingEdges = await db.WorkflowEdges
+				.Where(edge => edge.WorkflowID == request.WorkflowID)
+				.ToListAsync(cancellationToken);
+			var existingNodes = await db.WorkflowNodes
+				.Where(node => node.WorkflowID == request.WorkflowID)
+				.ToListAsync(cancellationToken);
+
+			db.WorkflowEdges.RemoveRange(existingEdges);
+			db.WorkflowNodes.RemoveRange(existingNodes);
 			workflow.Name = request.Name;
-			workflow.ModifiedAt = DateTime.Now;
+			workflow.ModifiedAt = DateTime.UtcNow;
 			db.WorkflowNodes.AddRange(newNodes);
 			db.WorkflowEdges.AddRange(newEdges);
-
-			// save to db then return
 			await db.SaveChangesAsync(cancellationToken);
 
 			return Results.Ok(new
@@ -151,6 +214,13 @@ internal static class WorkflowEndpoints
 
 		return app;
 	}
+
+	private static bool IsValidPortName(string portName) =>
+		!string.IsNullOrWhiteSpace(portName)
+		&& portName.Length <= 100
+		&& char.IsAsciiLetterOrDigit(portName[0])
+		&& portName.All(character =>
+			char.IsAsciiLetterOrDigit(character) || character is '_' or '-');
 }
 
 
@@ -175,12 +245,17 @@ public sealed record SaveWorkflowRequest(
 
 public sealed record WorkflowNodeDefinition(
 	Guid ClientID,
-	Guid ToolID,
+	Genomix.Core.Entities.Type Type,
+	Guid? ToolID,
+	Guid? FileID,
 	int X,
-	int Y
+	int Y,
+	string? CommandOverride
 );
 
 public sealed record WorkflowEdgeDefinition(
 	Guid SourceClientID,
-	Guid DestinationClientID
+	Guid DestinationClientID,
+	string SourceOutputName,
+	string DestinationInputName
 );

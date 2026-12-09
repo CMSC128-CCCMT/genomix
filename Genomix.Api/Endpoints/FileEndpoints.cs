@@ -284,7 +284,7 @@ internal static class FileEndpoints
 }
 
 
-// DTOs {r}
+// DTOs {i}
 /*
 Are not one-to-one with the database entities. They are 
 used to shape the data returned by the (GET) API endpoints, 
@@ -313,7 +313,6 @@ public sealed record UploadSessionSummary(
 	DateTime? ExpiredAt, 
 	Status Status
 );
-
 
 public sealed record StartUploadRequest(
 	Guid UploaderID,
