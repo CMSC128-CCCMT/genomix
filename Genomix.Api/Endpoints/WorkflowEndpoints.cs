@@ -77,7 +77,7 @@ internal static class WorkflowEndpoints
 			await db.SaveChangesAsync();
 			return Results.Ok(result);
 			
-		}).WithName("GetWorkflowById");
+		}).WithName("DeleteWorkflowById");
 
 
 		// --->> POST endpoint at /api/workflows {r}

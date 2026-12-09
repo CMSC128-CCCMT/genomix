@@ -1,17 +1,23 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import arrowRightIcon from '../../../assets/arrow-right-square-svgrepo-com.svg'
+import trashIcon from '../../../assets/trash-svgrepo-com.svg'
 import {
   createWorkflow,
+  deleteWorkflow,
   listWorkflows,
   type WorkflowListItem,
 } from '../../features/workflows/components/editor/saveWorkflow'
 import WorkflowPreview from '../../features/workflows/components/WorkflowPreview'
+import { removeWorkflow } from '../../features/workflows/components/editor/mockStore'
 
 export default function WorkflowsIndexPage() {
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [creating, setCreating] = useState(false)
+  const [deletingWorkflowID, setDeletingWorkflowID] = useState<string | null>(null)
   const [createError, setCreateError] = useState<string | null>(null)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   const [workflows, setWorkflows] = useState<WorkflowListItem[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -51,6 +57,46 @@ export default function WorkflowsIndexPage() {
     }
   }
 
+  const handleDeleteWorkflow = async (workflow: WorkflowListItem) => {
+    if (!window.confirm(`Delete "${workflow.name}"? This cannot be undone.`)) return
+
+    setDeletingWorkflowID(workflow.workflowID)
+    setDeleteError(null)
+    try {
+      await deleteWorkflow(workflow.workflowID)
+      removeWorkflow(workflow.workflowID)
+      setWorkflows((current) =>
+        current.filter((item) => item.workflowID !== workflow.workflowID),
+      )
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : 'Could not delete workflow.')
+    } finally {
+      setDeletingWorkflowID(null)
+
+      // after deleting, sync back to DB to remove dead elements
+      useEffect(() => {
+        const controller = new AbortController()
+        setLoading(true)
+        setLoadError(null)
+        
+        // call listWorkflows from saveWorkflow.ts, which syncs to DB
+        void listWorkflows(controller.signal)
+          .then(setWorkflows)
+          .catch((error: unknown) => {
+            if (!controller.signal.aborted) {
+              setLoadError(error instanceof Error ? error.message : 'Could not load workflows.')
+            }
+          })
+          .finally(() => {
+            if (!controller.signal.aborted) setLoading(false)
+          })
+
+        return () => controller.abort()
+      }, []
+      )
+    }
+  }
+
   return (
     <div className="workflows-page">
       <header className="workflows-heading">
@@ -71,6 +117,7 @@ export default function WorkflowsIndexPage() {
 
       {createError && <p role="alert">{createError}</p>}
       {loadError && <p role="alert">{loadError}</p>}
+      {deleteError && <p role="alert">{deleteError}</p>}
       {loading && <p className="workflows-none">Loading workflows…</p>}
 
       {!loading && !loadError && !hasSaved && (
@@ -108,13 +155,28 @@ export default function WorkflowsIndexPage() {
               </div>
               <div className="wf-card-foot">
                 <h2 title={workflow.name}>{workflow.name}</h2>
-                <button
-                  type="button"
-                  className="wf-edit"
-                  onClick={() => navigate(`/workflows/${workflow.workflowID}`, { state: { name: workflow.name } })}
-                >
-                  Edit
-                </button>
+                <div className="wf-card-actions">
+                  <button
+                    type="button"
+                    className="wf-edit"
+                    onClick={() => navigate(`/workflows/${workflow.workflowID}`, { state: { name: workflow.name } })}
+                    disabled={deletingWorkflowID !== null}
+                    aria-label={`Edit ${workflow.name}`}
+                  >
+                    <img className="wf-action-icon wf-edit-icon" src={arrowRightIcon} alt=""/>
+                  </button>
+                  <button
+                    type="button"
+                    className="wf-delete"
+                    onClick={() => handleDeleteWorkflow(workflow)}
+                    disabled={deletingWorkflowID !== null}
+                    aria-label={deletingWorkflowID === workflow.workflowID
+                      ? `Deleting ${workflow.name}`
+                      : `Delete ${workflow.name}`}
+                  >
+                    <img className="wf-action-icon" src={trashIcon} alt="" />
+                  </button>
+                </div>
               </div>
             </article>
           ))}

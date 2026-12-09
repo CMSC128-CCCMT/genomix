@@ -83,6 +83,12 @@ export async function listWorkflows(signal?: AbortSignal): Promise<WorkflowListI
   return api<WorkflowListItem[]>('/api/workflows', { signal })
 }
 
+export async function deleteWorkflow(workflowID: string): Promise<void> {
+  await api<unknown>(`/api/workflows/${encodeURIComponent(workflowID)}`, {
+    method: 'DELETE',
+  })
+}
+
 export async function loadWorkflow(
   workflowID: string,
   signal?: AbortSignal,
