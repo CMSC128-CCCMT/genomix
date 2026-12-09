@@ -1,5 +1,5 @@
 import { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useBlocker, useLocation, useParams } from 'react-router-dom'
+import { Link, useBlocker, useLocation, useParams } from 'react-router-dom'
 import {
   ReactFlowProvider, useEdgesState, useNodesState,
   type Connection, type Edge, type NodeChange,
@@ -247,11 +247,16 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
 
         <section className="wf-center">
           <header className="wf-bar">
-            <label className="wf-name">
-              <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Workflow name" />
-              {dirty && <span className="wf-unsaved" aria-live="polite">Unsaved changes</span>}
-              <span aria-hidden>✎</span>
-            </label>
+            <div className="wf-bar-start">
+              <Link to="/workflows" className="wf-back" aria-label="Back to workflow selection">
+                <span aria-hidden="true">←</span> Workflows
+              </Link>
+              <label className="wf-name">
+                <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Workflow name" />
+                {dirty && <span className="wf-unsaved" aria-live="polite">Unsaved changes</span>}
+                <span aria-hidden>✎</span>
+              </label>
+            </div>
             <button className="wf-save" onClick={save}>Save</button>
           </header>
           <EditorCanvas
