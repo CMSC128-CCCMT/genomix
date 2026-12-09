@@ -1,5 +1,5 @@
 .wf-editor {
-  /* one palette: grey surfaces, light blue for inputs and actions, green for tools */
+  /* Editor palette */
   --wf-bg: #f6f7f9;
   --wf-border: #c5ccd6;
   --wf-hover: #eaf1f8;
@@ -46,7 +46,7 @@
 .wf-files-out li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #e1e5ea; }
 .wf-files-out li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* buttons: one shape; primary = filled blue, secondary = outlined blue */
+/* Button styles */
 .wf-editor .wf-save, .wf-editor .wf-run-btn, .wf-editor .wf-custom button {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 32px; padding: 0 14px; border-radius: 6px; font-weight: 600; cursor: pointer;
@@ -71,7 +71,7 @@
 .wf-canvas { position: relative; flex: 1; min-height: 0; border-top: 1px solid var(--wf-border); }
 .wf-canvas .react-flow { background: #fafbfc; }
 
-/* nodes: blue = input, green = tool */
+/* Node colors */
 .wf-node { min-width: 210px; background: #fff; border: 1px solid var(--wf-border); border-radius: 6px; font-size: 12px; overflow: visible; box-shadow: 0 1px 3px rgba(31,41,51,.08); }
 .wf-node.selected { box-shadow: 0 0 0 2px var(--wf-blue-strong); }
 .wf-node-head { display: flex; align-items: center; gap: 2px; padding: 6px 8px; background: var(--wf-blue); border-bottom: 1px solid var(--wf-border); border-radius: 5px 5px 0 0; }
@@ -125,7 +125,7 @@
 .wf-tool-item:hover { border-color: var(--wf-green-strong); }
 .wf-tool-item small { color: var(--wf-muted); }
 .wf-tool-item:active { cursor: grabbing; }
-/* the Input item is the first category: keep it blue like the Input node */
+/* Input tool item color */
 .wf-toolkit-list > .wf-cat:first-child .wf-tool-item[title^="Supplies"] { background: var(--wf-blue); border-color: #9dbfdf; }
 
 /* right: run */

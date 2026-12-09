@@ -87,7 +87,7 @@ button { font: inherit; cursor: pointer; }
 .placeholder h2 { margin: 0 0 .25rem; }
 .placeholder p { margin: 0; color: var(--muted); }
 
-/* Workflow cards: preview on top, name + action underneath (same layout as Google Docs) */
+/* Workflow cards */
 .cards { display: flex; flex-wrap: wrap; gap: 1.5rem; }
 .wf-card {
   width: 260px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
@@ -103,6 +103,8 @@ button { font: inherit; cursor: pointer; }
     linear-gradient(90deg, var(--tint-line) .5px, transparent .5px);
   background-size: 16px 16px;
 }
+.wf-preview svg { display: block; width: 100%; height: 100%; }
+.wf-preview-empty { height: 100%; display: grid; place-items: center; color: var(--muted); font-size: .85rem; }
 /* Blank workflow card */
 .wf-card-new { border-style: dashed; background: transparent; }
 .wf-card-new:hover { box-shadow: none; background: var(--surface); }
@@ -113,14 +115,14 @@ button { font: inherit; cursor: pointer; }
 .wf-new:hover { background: var(--blue); }
 .wf-new-plus { font-size: 3.5rem; line-height: 1; }
 
-/* Primary action button (same look as Save / Run in the editor) */
+/* Workflow card actions */
 .wf-edit {
   flex: none; min-height: 32px; padding: 0 1rem; border: 1px solid var(--blue-deep); border-radius: 6px;
   background: var(--blue-deep); color: #fff; font-weight: 600;
 }
 .wf-edit:hover:not(:disabled) { background: var(--blue-deep-hover); border-color: var(--blue-deep-hover); }
 .wf-edit:disabled { opacity: .5; cursor: default; }
-/* inside the narrow side panel list the button sits under the name */
+/* Workflow list action alignment */
 .wf-list .wf-edit { align-self: flex-end; }
 
 @media (max-width: 640px) {
