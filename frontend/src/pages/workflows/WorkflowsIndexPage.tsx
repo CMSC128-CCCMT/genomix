@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { createWorkflow } from '../../features/workflows/components/editor/saveWorkflow'
 import WorkflowPreview from '../../features/workflows/components/WorkflowPreview'
 import { loadWorkflow } from '../../features/workflows/components/editor/mockStore'
 
@@ -11,9 +12,24 @@ const SAMPLE = [
 export default function WorkflowsIndexPage() {
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [createError, setCreateError] = useState<string | null>(null)
   const q = query.trim().toLowerCase()
   const shown = SAMPLE.filter((workflow) => !q || workflow.name.toLowerCase().includes(q))
   const hasSaved = SAMPLE.some((workflow) => loadWorkflow(workflow.id))
+
+  const createBlankWorkflow = async () => {
+    setCreating(true)
+    setCreateError(null)
+    try {
+      const workflow = await createWorkflow('Unnamed Workflow')
+      navigate(`/workflows/${workflow.newID}`, { state: { name: workflow.name } })
+    } catch (error) {
+      setCreateError(error instanceof Error ? error.message : 'Could not create workflow.')
+    } finally {
+      setCreating(false)
+    }
+  }
 
   return (
     <div className="workflows-page">
@@ -32,6 +48,8 @@ export default function WorkflowsIndexPage() {
           onChange={(event) => setQuery(event.target.value)}
         />
       </header>
+
+      {createError && <p role="alert">{createError}</p>}
 
       {!hasSaved && (
         <aside className="workflow-guide" aria-labelledby="workflow-guide-title">
@@ -53,9 +71,10 @@ export default function WorkflowsIndexPage() {
               type="button"
               className="wf-new"
               aria-label="Create a blank workflow"
-              onClick={() => navigate(`/workflows/${crypto.randomUUID()}`)}
+              onClick={createBlankWorkflow}
+              disabled={creating}
             >
-              <span className="wf-new-plus" aria-hidden="true">+</span>
+              <span className="wf-new-plus" aria-hidden="true">{creating ? '…' : '+'}</span>
             </button>
             <div className="wf-card-foot"><h2>Blank workflow</h2></div>
           </article>

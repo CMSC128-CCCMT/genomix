@@ -90,6 +90,61 @@ export function useInputUploads(workflowId: string, uploaderId: string) {
     if (file) startUpload(nodeId, file)
   }, [uploads, startUpload])
 
+  const restoreWorkflowFiles = useCallback(async (
+    files: ReadonlyArray<{ nodeID: string; fileID: string }>,
+    signal?: AbortSignal,
+  ) => {
+    const restored = await Promise.all(files.map(async ({ nodeID, fileID }) => {
+      const file = await api<{ originalFileName: string }>(
+        `/api/files/${fileID}`,
+        { signal },
+      )
+      return [nodeID, { fileID, fileName: file.originalFileName }] as const
+    }))
+
+    for (const [nodeID, file] of restored) {
+      setSaved(workflowId, nodeID, file)
+    }
+
+    setUploads((previous) => ({
+      ...previous,
+      ...Object.fromEntries(restored.map(([nodeID, file]) => [
+        nodeID,
+        { ...file, status: 'done' as const, progress: 1 },
+      ])),
+    }))
+  }, [workflowId])
+
+  const remapNodeIDs = useCallback((nodeIDs: Readonly<Record<string, string>>) => {
+    setUploads((previous) => {
+      const next = { ...previous }
+      for (const [oldID, newID] of Object.entries(nodeIDs)) {
+        if (oldID !== newID && next[oldID]) {
+          next[newID] = next[oldID]
+          delete next[oldID]
+        }
+      }
+      return next
+    })
+
+    const saved = loadSaved(workflowId)
+    let changed = false
+    for (const [oldID, newID] of Object.entries(nodeIDs)) {
+      if (oldID !== newID && saved[oldID]) {
+        saved[newID] = saved[oldID]
+        delete saved[oldID]
+        changed = true
+      }
+    }
+    if (changed) {
+      try {
+        localStorage.setItem(storageKey(workflowId), JSON.stringify(saved))
+      } catch {
+        /* storage unavailable: backend still retains the file bindings */
+      }
+    }
+  }, [workflowId])
+
   // Forget restored files the server no longer has (e.g. after a database reset).
   useEffect(() => {
     const check = new AbortController()
@@ -107,5 +162,12 @@ export function useInputUploads(workflowId: string, uploaderId: string) {
     return () => running.forEach((c) => c.abort())
   }, [])
 
-  return { uploads, startUpload, retryUpload, removeUpload }
+  return {
+    uploads,
+    startUpload,
+    retryUpload,
+    removeUpload,
+    restoreWorkflowFiles,
+    remapNodeIDs,
+  }
 }
