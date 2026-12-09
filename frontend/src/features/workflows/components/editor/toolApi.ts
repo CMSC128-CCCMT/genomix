@@ -20,3 +20,9 @@ export function createTool(request: CreateToolRequest): Promise<ToolDef> {
     body: JSON.stringify(request),
   })
 }
+
+export function installTool(toolId: string): Promise<ToolDef> {
+  return api<ToolDef>(`/api/tools/${encodeURIComponent(toolId)}/install`, {
+    method: 'POST',
+  })
+}

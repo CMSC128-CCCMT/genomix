@@ -1,10 +1,11 @@
 import { useMemo, useState, type DragEvent, type FormEvent } from 'react'
-import { createTool } from './toolApi'
+import { createTool, installTool } from './toolApi'
 import { DND_TYPE, type DragPayload, type ToolDef, type ToolPort } from './types'
 
 interface Props {
   tools: ToolDef[]
   onToolCreated: (tool: ToolDef) => void
+  onToolUpdated: (tool: ToolDef) => void
 }
 
 interface PortDraft {
@@ -165,9 +166,11 @@ const statusLabel = (status: ToolDef['status']) => ({
   FAILED: 'Install failed',
 })[status]
 
-export default function ToolkitPanel({ tools, onToolCreated }: Props) {
+export default function ToolkitPanel({ tools, onToolCreated, onToolUpdated }: Props) {
   const [query, setQuery] = useState('')
   const [closed, setClosed] = useState<Record<string, boolean>>({})
+  const [installingIds, setInstallingIds] = useState<Set<string>>(() => new Set())
+  const [installError, setInstallError] = useState('')
   const q = query.trim().toLowerCase()
 
   const groups = useMemo(() => {
@@ -188,6 +191,21 @@ export default function ToolkitPanel({ tools, onToolCreated }: Props) {
   const showInput = !q || 'input'.includes(q)
   const isOpen = (category: string) => Boolean(q) || !closed[category]
   const toggle = (category: string) => setClosed((current) => ({ ...current, [category]: !current[category] }))
+  const requestInstall = async (toolId: string) => {
+    setInstallError('')
+    setInstallingIds((current) => new Set(current).add(toolId))
+    try {
+      onToolUpdated(await installTool(toolId))
+    } catch (error) {
+      setInstallError(error instanceof Error ? error.message : 'Could not install tool.')
+    } finally {
+      setInstallingIds((current) => {
+        const next = new Set(current)
+        next.delete(toolId)
+        return next
+      })
+    }
+  }
 
   return (
     <div className="wf-toolkit">
@@ -199,6 +217,7 @@ export default function ToolkitPanel({ tools, onToolCreated }: Props) {
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
+      {installError && <p className="wf-field-error" role="alert">{installError}</p>}
       <div className="wf-toolkit-list">
         {showInput && (
           <section className="wf-cat">
@@ -223,16 +242,29 @@ export default function ToolkitPanel({ tools, onToolCreated }: Props) {
             </button>
             {isOpen(category) && categoryTools.map((tool) => {
               const ready = tool.status === 'INSTALLED'
+              const isInstalling = tool.status === 'INSTALLING' || installingIds.has(tool.toolID)
               return (
-                <div
-                  key={tool.toolID}
-                  className={`wf-tool-item${ready ? '' : ' unavailable'}`}
-                  draggable={ready}
-                  onDragStart={(event) => ready && startDrag(event, { kind: 'tool', toolId: tool.toolID })}
-                  title={ready ? tool.description : `${tool.description} (${statusLabel(tool.status)})`}
-                  aria-disabled={!ready}
-                >
-                  <span>{tool.name}</span><small>{statusLabel(tool.status)}</small>
+                <div key={tool.toolID} className="wf-tool-row">
+                  <div
+                    className={`wf-tool-item${ready ? '' : ' unavailable'}`}
+                    draggable={ready}
+                    onDragStart={(event) => ready && startDrag(event, { kind: 'tool', toolId: tool.toolID })}
+                    title={ready ? tool.description : `${tool.description} (${statusLabel(tool.status)})`}
+                    aria-disabled={!ready}
+                  >
+                    <span>{tool.name}</span><small>{isInstalling && tool.status !== 'INSTALLING' ? 'Submitting…' : statusLabel(tool.status)}</small>
+                  </div>
+                  {!ready && tool.status !== 'INSTALLING' && (
+                    <button
+                      type="button"
+                      className="wf-tool-install-btn"
+                      disabled={isInstalling}
+                      onClick={() => void requestInstall(tool.toolID)}
+                      aria-label={`${tool.status === 'FAILED' ? 'Retry' : 'Install'} ${tool.name}`}
+                    >
+                      {isInstalling ? '…' : tool.status === 'FAILED' ? 'Retry' : 'Install'}
+                    </button>
+                  )}
                 </div>
               )
             })}

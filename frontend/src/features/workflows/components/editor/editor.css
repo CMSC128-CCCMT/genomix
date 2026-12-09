@@ -139,6 +139,11 @@
 .wf-tool-item small { color: var(--wf-muted); }
 .wf-tool-item:active { cursor: grabbing; }
 .wf-tool-item.unavailable { cursor: not-allowed; opacity: .65; }
+.wf-tool-row { display: flex; align-items: center; gap: 4px; }
+.wf-tool-row .wf-tool-item { flex: 1; min-width: 0; }
+.wf-tool-install-btn { flex: none; padding: 4px 6px; border: 1px solid var(--wf-border); border-radius: 4px; background: #fff; color: var(--wf-blue-strong); cursor: pointer; font-size: 11px; font-weight: 600; }
+.wf-tool-install-btn:hover { border-color: var(--wf-blue-strong); background: var(--wf-hover); }
+.wf-tool-install-btn:disabled { cursor: wait; opacity: .6; }
 .wf-tool-create { margin: 0 0 10px; }
 .wf-tool-create summary { cursor: pointer; color: var(--wf-blue-strong); font-weight: 600; margin-bottom: 6px; }
 .wf-tool-create form { display: flex; flex-direction: column; gap: 7px; padding: 8px; background: #fff; border: 1px solid var(--wf-border); border-radius: 6px; }

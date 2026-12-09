@@ -417,6 +417,7 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
           <ToolkitPanel
             tools={tools}
             onToolCreated={(tool) => setTools((current) => [...current.filter((item) => item.toolID !== tool.toolID), tool])}
+            onToolUpdated={(updatedTool) => setTools((current) => current.map((tool) => tool.toolID === updatedTool.toolID ? updatedTool : tool))}
           />
           <RunPanel runDir={runDir} onRunDir={setRunDir} onRun={run} />
         </aside>

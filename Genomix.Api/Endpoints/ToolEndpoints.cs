@@ -66,7 +66,7 @@ internal static class ToolEndpoints
 			installQueue.Enqueue(tool.ToolID);
 
 			return Results.Accepted($"/api/tools/{tool.ToolID}", ToSummary(tool));
-		}).WithName("InstallTool");
+		}).WithName("CreateTool");
 		
 		
 		/*
@@ -115,6 +115,43 @@ internal static class ToolEndpoints
 
 			return result is null ? (IResult)Results.NotFound() : Results.Ok(result);
 		}).WithName("GetToolById");
+
+		tools.MapPost("/{id:guid}/install", async (
+			Guid id,
+			GenomixDbContext db,
+			ToolInstallQueue installQueue,
+			CancellationToken cancellationToken) =>
+		{
+			var tool = await db.Tools.SingleOrDefaultAsync(
+				item => item.ToolID == id,
+				cancellationToken);
+			if (tool is null)
+			{
+				return Results.NotFound(new { message = $"Tool {id} was not found." });
+			}
+
+			if (tool.Status == InstallStatus.INSTALLED)
+			{
+				return Results.Ok(ToSummary(tool));
+			}
+
+			if (tool.Status == InstallStatus.INSTALLING)
+			{
+				return Results.Accepted($"/api/tools/{id}", ToSummary(tool));
+			}
+
+			if (string.IsNullOrWhiteSpace(tool.ImageReference))
+			{
+				return Results.BadRequest(new { message = "The tool has no Docker image reference." });
+			}
+
+			tool.Status = InstallStatus.INSTALLING;
+			tool.ImageDigest = string.Empty;
+			await db.SaveChangesAsync(cancellationToken);
+			installQueue.Enqueue(tool.ToolID);
+
+			return Results.Accepted($"/api/tools/{id}", ToSummary(tool));
+		}).WithName("InstallToolById");
 
 
 		return app;
