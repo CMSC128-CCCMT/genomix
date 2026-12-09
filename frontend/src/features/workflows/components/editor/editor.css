@@ -29,6 +29,9 @@
 .wf-drop:hover, .wf-drop.over { background: var(--wf-pink); border-color: var(--wf-border); }
 .wf-slot-file { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; background: var(--wf-pink); border: 1px solid var(--wf-border); border-radius: 4px; }
 .wf-slot-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wf-slot-status { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 12px; color: #555; }
+.wf-slot-status progress { flex: 1; min-width: 0; }
+.wf-slot-status.error { color: var(--wf-error); flex-wrap: wrap; }
 .wf-files-out ul { list-style: none; margin: 0; padding: 0; }
 .wf-files-out li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #e5e5e5; }
 .wf-files-out li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

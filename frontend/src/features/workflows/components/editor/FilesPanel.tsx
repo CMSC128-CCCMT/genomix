@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import { fileMatchesFormats, formatList } from './formats'
+import type { InputUpload } from './useInputUploads'
 import type { InputFlowNode, OutputFile } from './types'
 
 interface Props {
   inputNodes: InputFlowNode[]
-  files: Record<string, File>
+  uploads: Record<string, InputUpload>
   onFile: (nodeId: string, file: File | null) => void
+  onRetry: (nodeId: string) => void
   onReject: (msg: string) => void
   outputs: OutputFile[]
 }
@@ -19,10 +21,11 @@ function download(o: OutputFile) {
   URL.revokeObjectURL(url)
 }
 
-function InputSlot({ node, file, onFile, onReject }: {
+function InputSlot({ node, upload, onFile, onRetry, onReject }: {
   node: InputFlowNode
-  file?: File
+  upload?: InputUpload
   onFile: Props['onFile']
+  onRetry: Props['onRetry']
   onReject: Props['onReject']
 }) {
   const [over, setOver] = useState(false)
@@ -41,11 +44,29 @@ function InputSlot({ node, file, onFile, onReject }: {
     <div className="wf-slot">
       <div className="wf-slot-title">{step}: {label}</div>
       <div className="wf-slot-formats">Accepts {formatList(formats)}</div>
-      {file ? (
-        <div className="wf-slot-file">
-          <span title={file.name}>{file.name}</span>
-          <button className="wf-icon-btn" onClick={() => onFile(node.id, null)} aria-label="Remove file">✕</button>
-        </div>
+      {upload ? (
+        <>
+          <div className="wf-slot-file">
+            <span title={upload.fileName}>{upload.fileName}</span>
+            <button
+              className="wf-icon-btn" onClick={() => onFile(node.id, null)}
+              aria-label={upload.status === 'uploading' ? 'Cancel upload' : 'Remove file'}
+            >✕</button>
+          </div>
+          {upload.status === 'uploading' && (
+            <div className="wf-slot-status">
+              <progress value={upload.progress} max={1} aria-label={`Uploading ${upload.fileName}`} />
+              <span>{upload.progress < 1 ? `Uploading ${Math.floor(upload.progress * 100)}%` : 'Finishing…'}</span>
+            </div>
+          )}
+          {upload.status === 'done' && <div className="wf-slot-status">Uploaded</div>}
+          {upload.status === 'error' && (
+            <div className="wf-slot-status error" role="alert">
+              <span>{upload.error}</span>
+              <button className="wf-link-btn" onClick={() => onRetry(node.id)}>Retry</button>
+            </div>
+          )}
+        </>
       ) : (
         <label
           className={`wf-drop${over ? ' over' : ''}`}
@@ -65,7 +86,7 @@ function InputSlot({ node, file, onFile, onReject }: {
   )
 }
 
-export default function FilesPanel({ inputNodes, files, onFile, onReject, outputs }: Props) {
+export default function FilesPanel({ inputNodes, uploads, onFile, onRetry, onReject, outputs }: Props) {
   return (
     <div className="wf-files">
       <section className="wf-files-in">
@@ -74,7 +95,10 @@ export default function FilesPanel({ inputNodes, files, onFile, onReject, output
           <p className="wf-empty">Drag an Input node onto the workspace. It will appear here so you can add its file.</p>
         ) : (
           inputNodes.map((n) => (
-            <InputSlot key={n.id} node={n} file={files[n.id]} onFile={onFile} onReject={onReject} />
+            <InputSlot
+              key={n.id} node={n} upload={uploads[n.id]}
+              onFile={onFile} onRetry={onRetry} onReject={onReject}
+            />
           ))
         )}
       </section>

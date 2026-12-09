@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
-import { ReactFlowProvider, useEdgesState, useNodesState, type Connection, type Edge } from '@xyflow/react'
+import {
+  ReactFlowProvider, useEdgesState, useNodesState,
+  type Connection, type Edge, type NodeChange,
+} from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 import '../../features/workflows/components/editor/editor.css'
+import { useAuth } from '../../auth/useAuth'
+import { useInputUploads } from '../../features/workflows/components/editor/useInputUploads'
 import EditorCanvas from '../../features/workflows/components/editor/EditorCanvas'
 import FilesPanel from '../../features/workflows/components/editor/FilesPanel'
 import ToolkitPanel from '../../features/workflows/components/editor/ToolkitPanel'
@@ -52,7 +57,8 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(initial?.nodes ?? [])
   const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initial?.edges ?? [])
   const [settingsId, setSettingsId] = useState<string | null>(null)
-  const [inputFiles, setInputFiles] = useState<Record<string, File>>({})
+  const { user } = useAuth()
+  const { uploads, startUpload, retryUpload, removeUpload } = useInputUploads(workflowId, user!.userID)
   const [outputs, setOutputs] = useState<OutputFile[]>([])
   const [runDir, setRunDir] = useState(defaultRunDir)
   const [toast, setToast] = useState<Toast | null>(null)
@@ -63,12 +69,14 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
   const [savedSnapshot, setSavedSnapshot] = useState(snapshot)
   const dirty = snapshot !== savedSnapshot
 
+  const uploading = Object.values(uploads).some((u) => u.status === 'uploading')
+
   useEffect(() => {
-    if (!dirty) return
+    if (!dirty && !uploading) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+  }, [dirty, uploading])
 
   const notify = useCallback((msg: string, kind: Toast['kind'] = 'error') => {
     setToast({ msg, kind })
@@ -112,13 +120,15 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
   }, [setNodes])
 
   const setFile = useCallback((id: string, f: File | null) => {
-    setInputFiles((prev) => {
-      const next = { ...prev }
-      if (f) next[id] = f
-      else delete next[id]
-      return next
-    })
-  }, [])
+    if (f) startUpload(id, f)
+    else removeUpload(id)
+  }, [startUpload, removeUpload])
+
+  // Backspace/Delete removes nodes through here, not through actions.removeNode.
+  const handleNodesChange = useCallback((changes: NodeChange<FlowNode>[]) => {
+    for (const c of changes) if (c.type === 'remove') removeUpload(c.id)
+    onNodesChange(changes)
+  }, [onNodesChange, removeUpload])
 
   const actions = useMemo(() => ({
     openSettings: setSettingsId,
@@ -148,10 +158,10 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
       setEdges((es) => es.filter((e) => !bad.includes(e)))
       notify(`Removed ${bad.length} connection(s) that no longer match the new formats.`)
     }
-    const file = inputFiles[id]
-    if (file && !fileMatchesFormats(file.name, formats)) {
+    const fileName = uploads[id]?.fileName
+    if (fileName && !fileMatchesFormats(fileName, formats)) {
       setFile(id, null)
-      notify(`"${file.name}" was removed because it doesn't match the new formats.`)
+      notify(`"${fileName}" was removed because it doesn't match the new formats.`)
     }
   }
 
@@ -167,8 +177,11 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
     const toolNodes = nodes.filter(isTool)
     if (!/^[\w.-]+$/.test(runDir)) return notify('Run directory name can only use letters, numbers, dots, dashes and underscores.')
     if (toolNodes.length === 0) return notify('Add at least one tool before running.')
-    for (const n of inputNodes)
-      if (!inputFiles[n.id]) return notify(`Add a file for ${n.data.step}: ${n.data.label}.`)
+    for (const n of inputNodes) {
+      const upload = uploads[n.id]
+      if (!upload) return notify(`Add a file for ${n.data.step}: ${n.data.label}.`)
+      if (upload.status !== 'done') return notify(`${n.data.step}: ${n.data.label} hasn't finished uploading.`)
+    }
     for (const n of toolNodes) {
       const tool = getTool(n.data.toolId)
       for (const p of tool?.inputs ?? [])
@@ -202,7 +215,10 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
     <EditorActionsContext.Provider value={actions}>
       <div className="wf-editor">
         <aside className="wf-left">
-          <FilesPanel inputNodes={inputNodes} files={inputFiles} onFile={setFile} onReject={notify} outputs={outputs} />
+          <FilesPanel
+            inputNodes={inputNodes} uploads={uploads}
+            onFile={setFile} onRetry={retryUpload} onReject={notify} outputs={outputs}
+          />
         </aside>
 
         <section className="wf-center">
@@ -216,7 +232,7 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
           </header>
           <EditorCanvas
             nodes={nodes} edges={edges}
-            onNodesChange={onNodesChange} onEdgesChange={onEdgesChange}
+            onNodesChange={handleNodesChange} onEdgesChange={onEdgesChange}
             onConnect={onConnect} onAddNode={addNode}
             settingsNode={settingsNode} onUpdateInput={updateInput}
             onCloseSettings={() => setSettingsId(null)}

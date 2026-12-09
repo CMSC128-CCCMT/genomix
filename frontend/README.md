@@ -1707,3 +1707,126 @@ On startup the worker re-queues every tool still marked `INSTALLING`.
 |-- README.md
 |-- scripts
   |-- reset-dev-database.ps1
+
+
+
+
+## Frontend file upload
+
+Choosing a file in an input slot of the workflow editor uploads it to the API in 64 MiB chunks. Only one chunk per file is sent at a time, and the browser never needs to load the whole file into memory.
+
+### Files
+
+Paths are relative to `frontend/src/`.
+
+| File | What it does |
+|---|---|
+| `api/client.ts` | Wrapper for all backend calls. Turns failures into `ApiError`, handles empty responses such as `204`, and passes cancellations through. |
+| `api/uploads.ts` | The upload itself: starts or resumes a session, slices the file, sends the chunks, retries and completes. Has no React code. |
+| `features/workflows/components/editor/useInputUploads.ts` | React hook that tracks one upload per input node (`uploading`, `done`, `error`), handles cancel and retry, and remembers finished uploads. |
+| `features/workflows/components/editor/FilesPanel.tsx` | Input slots: file picker and drag and drop, format check, progress bar, error message, Retry and cancel. |
+| `pages/workflows/WorkflowEditorPage.tsx` | Connects the hook to the panel and canvas, cancels uploads for deleted nodes, and blocks Run until every input is uploaded. |
+| `features/workflows/components/editor/editor.css` | Styles for the upload status. |
+
+### System diagram
+
+```mermaid
+flowchart LR
+    subgraph Browser
+        FP["FilesPanel.tsx<br/>input slots"]
+        EP["WorkflowEditorPage.tsx<br/>editor"]
+        HK["useInputUploads.ts<br/>state per input node"]
+        UP["uploads.ts<br/>chunk, resume, retry"]
+        CL["client.ts<br/>all HTTP calls"]
+        LS[("localStorage")]
+    end
+    subgraph Backend
+        API["FileEndpoints.cs"]
+        SVC["FileSaveService.cs"]
+        ST["LocalStorageService.cs"]
+        DB[("SQLite")]
+        DISK[("App_Data/uploads")]
+    end
+    FP -->|"pick, cancel, retry"| EP
+    EP -->|"upload state"| FP
+    EP <--> HK
+    HK --> UP
+    HK -->|"check restored file"| CL
+    UP --> CL
+    HK <-->|"finished files"| LS
+    UP <-->|"unfinished sessions"| LS
+    CL -->|HTTP| API
+    API --> SVC
+    API -->|"file lookup"| DB
+    SVC --> DB
+    SVC --> ST
+    ST --> DISK
+```
+
+### Upload sequence
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant H as useInputUploads
+    participant P as uploads.ts
+    participant A as API
+    U->>H: Choose a file
+    H->>P: uploadFile(file, userID)
+    alt Saved unexpired session exists
+        P->>A: GET /api/files/uploads/{id}/missing-chunks
+        A-->>P: missing indexes, or 403/404/409
+    end
+    opt No usable session
+        P->>A: POST /api/files/uploads
+        A-->>P: uploadID, chunkSize, chunkCount, expiredAt
+    end
+    loop Each missing chunk, one at a time
+        P->>A: PUT /api/files/uploads/{id}/chunks/{index}
+        A-->>P: 204 No Content
+        P-->>H: progress
+    end
+    P->>A: POST /api/files/uploads/{id}/complete
+    A-->>P: file details with fileID
+    P-->>H: finished
+    H-->>U: Uploaded
+```
+
+The chunk, missing-chunks and complete calls also send `?uploaderId=<userID>`.
+
+### Behaviour
+
+- **Retry:** a chunk that fails with a network error or `5xx` is tried up to 3 times in total. Other errors show in the slot with a Retry button.
+- **Resume:** choosing the same file again (same name, size and modified time, same user) sends only the missing chunks. Sessions expire after 24 hours.
+- **Cancel:** stops the requests. The session is kept, so the upload can still resume.
+- **Restore:** finished uploads reappear after a refresh. They are dropped if the server returns `404` for the file.
+- **Leaving the editor:** running uploads stop. Refreshing or closing the tab shows a warning, in-app navigation does not.
+- **Progress:** updates once per chunk.
+
+### Stored in localStorage
+
+| Key | Contents |
+|---|---|
+| `genomix.upload.<userID>.<size>.<modified>.<name>` | Unfinished upload session |
+| `genomix.mock.inputs.<workflowID>` | Finished file for each input node |
+
+### Setup
+
+`frontend/.env.local` must contain `VITE_API_URL=http://localhost:5222`.
+
+### Testing status
+
+Type-check, lint and build pass. Browser tests used a stand-in server with 1 KB chunks. **Not yet tested against the real API.**
+
+### What to do next
+
+- [ ] Test against the real API with a file over 64 MiB, including interrupting and resuming it
+- [ ] Test completing a multi-GB file, since assembling it may take long enough to time out
+- [ ] Let the jobs endpoint accept uploaded `fileID`s as inputs (backend), then replace the fake Run
+- [ ] Add a file download endpoint (backend) and connect the output list to it
+- [ ] Add endpoints to cancel upload sessions and delete files, and clean up expired chunks (backend)
+- [ ] Warn before in-app navigation during an upload or with unsaved changes
+- [ ] Show finer progress within each chunk
+- [ ] Load tools from `GET /api/tools` instead of `dummyTools.ts`
+- [ ] Save workflows and their input files on the server instead of localStorage
+- [ ] Add real authentication, since the API currently trusts the `uploaderId` sent by the browser
