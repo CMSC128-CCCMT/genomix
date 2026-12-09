@@ -192,8 +192,13 @@ public class GenomixDbContext : DbContext
         b.Entity<WorkflowNode>(e =>
         {
             e.HasKey(x => x.WorkflowNodeID);
+            e.Property(x => x.Type)
+                .HasConversion<string>()
+                .HasDefaultValue(Genomix.Core.Entities.Type.TOOL)
+                .IsRequired();
             e.Property(x => x.PosX).IsRequired();
             e.Property(x => x.PosY).IsRequired();
+            e.Property(x => x.CommandOverride);
 
             e.HasOne(x => x.Workflow)
                 .WithMany(x => x.Nodes)
@@ -203,6 +208,11 @@ public class GenomixDbContext : DbContext
             e.HasOne(x => x.Tool)
                 .WithMany(x => x.WorkflowNodes)
                 .HasForeignKey(x => x.ToolID)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(x => x.File)
+                .WithMany()
+                .HasForeignKey(x => x.FileID)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

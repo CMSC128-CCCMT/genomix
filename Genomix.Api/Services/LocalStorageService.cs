@@ -17,6 +17,7 @@ file from the uploaded chunks.
 public sealed class LocalStorageService : IStorageService
 {
 	private const int BufferSize = 1024 * 1024;
+	private const string StorageRootDir = "";
 
 	// CRC32 table for checksum calculation
 	private static readonly uint[] Crc32Table = CreateCrc32Table();
@@ -34,11 +35,16 @@ public sealed class LocalStorageService : IStorageService
 		IConfiguration configuration)
 	{
 		var configuredRoot = configuration["FileStorage:RootDirectory"];
-		var root = string.IsNullOrWhiteSpace(configuredRoot)
-			? Path.Combine(environment.ContentRootPath, "App_Data", "uploads")
-			: Path.IsPathRooted(configuredRoot)
-				? configuredRoot
-				: Path.Combine(environment.ContentRootPath, configuredRoot);
+		var root = StorageRootDir;
+		
+		if (root == "")
+		{
+			root = string.IsNullOrWhiteSpace(configuredRoot)
+				? Path.Combine(environment.ContentRootPath, "App_Data", "uploads")
+				: Path.IsPathRooted(configuredRoot)
+					? configuredRoot
+					: Path.Combine(environment.ContentRootPath, configuredRoot);
+		}
 
 		var fullRoot = Path.GetFullPath(root);
 		_stagingDirectory = Path.Combine(fullRoot, ".staging");

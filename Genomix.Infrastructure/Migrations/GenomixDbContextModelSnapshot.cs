@@ -327,19 +327,33 @@ namespace Genomix.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("CommandOverride")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("FileID")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("PosX")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("PosY")
                         .HasColumnType("INTEGER");
 
-                    b.Property<Guid>("ToolID")
+                    b.Property<Guid?>("ToolID")
                         .HasColumnType("TEXT");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("TOOL");
 
                     b.Property<Guid>("WorkflowID")
                         .HasColumnType("TEXT");
 
                     b.HasKey("WorkflowNodeID");
+
+                    b.HasIndex("FileID");
 
                     b.HasIndex("ToolID");
 
@@ -444,17 +458,23 @@ namespace Genomix.Infrastructure.Migrations
 
             modelBuilder.Entity("Genomix.Core.Entities.WorkflowNode", b =>
                 {
+                    b.HasOne("Genomix.Core.Entities.FileRecord", "File")
+                        .WithMany()
+                        .HasForeignKey("FileID")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Genomix.Core.Entities.Tool", "Tool")
                         .WithMany("WorkflowNodes")
                         .HasForeignKey("ToolID")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Genomix.Core.Entities.Workflow", "Workflow")
                         .WithMany("Nodes")
                         .HasForeignKey("WorkflowID")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("File");
 
                     b.Navigation("Tool");
 

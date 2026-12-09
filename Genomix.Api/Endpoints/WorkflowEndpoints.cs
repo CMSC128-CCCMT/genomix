@@ -107,11 +107,14 @@ internal static class WorkflowEndpoints
 			// create new WorkflowNode for every item in nodeDefinitions
 			var newNodes = request.NodeDefinitions.Select(nodeDefinition =>
 				new WorkflowNode(
+					type: Genomix.Core.Entities.Type.TOOL,
 					workflowNodeID: nodeIdsByClientId[nodeDefinition.ClientID],
 					workflowID		: request.WorkflowID,
 					toolID			: nodeDefinition.ToolID,
+					fileID			: null,
 					posX			: nodeDefinition.X,
-					posY			: nodeDefinition.Y
+					posY			: nodeDefinition.Y,
+					commandOverride: null
 				)
 			).ToList();
 
