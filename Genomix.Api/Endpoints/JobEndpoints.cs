@@ -104,6 +104,17 @@ internal static class JobEndpoints
 			return result is null ? (IResult)Results.NotFound() : Results.Ok(result);
 		}).WithName("GetPipelineRunById");
 
+		jobs.MapGet("/run_pipeline/{id:guid}/outputs", async (
+			Guid id, GenomixDbContext db, CancellationToken cancellationToken) =>
+		{
+			var outputs = await db.JobOutputs
+				.AsNoTracking()
+				.Where(output => output.Job.PipelineRunID == id)
+				.Select(output => new { output.File.FileID, output.File.OriginalFileName })
+				.ToListAsync(cancellationToken);
+			return Results.Ok(outputs);
+		}).WithName("GetPipelineRunOutputs");
+
 
 
 		/*

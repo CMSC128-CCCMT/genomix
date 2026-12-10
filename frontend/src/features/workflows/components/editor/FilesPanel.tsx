@@ -13,12 +13,10 @@ interface Props {
 }
 
 function download(o: OutputFile) {
-  const url = URL.createObjectURL(new Blob([o.content], { type: 'text/plain' }))
   const a = document.createElement('a')
-  a.href = url
+  a.href = o.downloadUrl
   a.download = o.name
   a.click()
-  URL.revokeObjectURL(url)
 }
 
 function InputSlot({ node, upload, onFile, onRetry, onReject }: {

@@ -278,6 +278,18 @@ internal static class FileEndpoints
 			return result is null ? (IResult)Results.NotFound() : Results.Ok(result);
 		}).WithName("GetFileById");
 
+		files.MapGet("/{id:guid}/download", async (
+			Guid id, GenomixDbContext db, CancellationToken cancellationToken) =>
+		{
+			var path = await db.Files.AsNoTracking()
+				.Where(file => file.FileID == id)
+				.Select(file => new { file.ServerPath, file.OriginalFileName })
+				.SingleOrDefaultAsync(cancellationToken);
+			return path is null || !System.IO.File.Exists(path.ServerPath)
+				? Results.NotFound()
+				: Results.File(path.ServerPath, "application/octet-stream", path.OriginalFileName);
+		}).WithName("DownloadFile");
+
 
 		return app;
 	}

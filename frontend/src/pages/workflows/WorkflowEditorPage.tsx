@@ -7,6 +7,7 @@ import {
 import '@xyflow/react/dist/style.css'
 import '../../features/workflows/components/editor/editor.css'
 import { useAuth } from '../../auth/useAuth'
+import { api } from '../../api/client'
 import { useInputUploads } from '../../features/workflows/components/editor/useInputUploads'
 import EditorCanvas from '../../features/workflows/components/editor/EditorCanvas'
 import FilesPanel from '../../features/workflows/components/editor/FilesPanel'
@@ -64,6 +65,7 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
     remapNodeIDs,
   } = useInputUploads(workflowId, user!.userID)
   const [outputs, setOutputs] = useState<OutputFile[]>([])
+  const [running, setRunning] = useState(false)
   const [tools, setTools] = useState<ToolDef[]>([])
   const [saving, setSaving] = useState(false)
   const [loadingWorkflow, setLoadingWorkflow] = useState(true)
@@ -335,7 +337,8 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
     }
   }
 
-  const run = () => {
+  const run = async () => {
+    if (running) return
     const inputNodes = nodes.filter(isInput)
     const toolNodes = nodes.filter(isTool)
     if (!/^[\w.-]+$/.test(runDir)) return notify('Run directory name can only use letters, numbers, dots, dashes and underscores.')
@@ -354,24 +357,43 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
         if (!edges.some((e) => e.target === n.id && e.targetHandle === p.id))
           return notify(`${tool?.name}: "${p.label}" isn't connected.`)
     }
-    const files: OutputFile[] = []
-    for (const n of toolNodes) {
-      const tool = getTool(n.data.toolId)
-      for (const portId of n.data.checkedOutputs) {
-        const port = tool?.outputs.find((p) => p.id === portId)
-        if (!tool || !port) continue
-        const fileName = `${n.data.step}_${tool.name}_${port.id}.${port.formats[0] ?? 'txt'}`
-        files.push({
-          id: `${n.id}:${port.id}`,
-          name: fileName,
-          path: `${runDir}/${fileName}`,
-          content: `Placeholder result (fake run)\ntool: ${tool.name}\noutput: ${port.label}\n`,
-        })
+    setRunning(true)
+    setOutputs([])
+    try {
+      const saved = await saveWorkflowToApi(workflowId, name, nodes, edges,
+        Object.fromEntries(Object.entries(uploads).map(([id, upload]) => [id, upload.fileID])))
+      const queued = await api<{ pipelineRunID: string }>('/api/jobs/run_pipeline', {
+        method: 'POST',
+        body: JSON.stringify({ workflowID: saved.workflowID, requesterID: user!.userID }),
+      })
+      notify('Pipeline queued; waiting for the tool to finish.', 'info')
+      let status = 'QUEUED'
+      for (let attempt = 0; attempt < 300; attempt++) {
+        await new Promise((resolve) => window.setTimeout(resolve, 2000))
+        const run = await api<{ status: string; errorMessage?: string }>(
+          `/api/jobs/run_pipeline/${queued.pipelineRunID}`)
+        status = run.status
+        if (status === 'FINISHED' || status === 'FAILED') {
+          if (status === 'FAILED') throw new Error(run.errorMessage || 'Pipeline failed.')
+          break
+        }
       }
+      if (status !== 'FINISHED') throw new Error('Pipeline is taking too long. Check its status in the backend.')
+      const apiBase = import.meta.env.VITE_API_URL ?? 'http://localhost:5000'
+      const files = await api<Array<{ fileID: string; originalFileName: string }>>(
+        `/api/jobs/run_pipeline/${queued.pipelineRunID}/outputs`)
+      setOutputs(files.map((file) => ({
+        id: file.fileID,
+        name: file.originalFileName,
+        path: file.originalFileName,
+        downloadUrl: `${apiBase}/api/files/${file.fileID}/download`,
+      })))
+      notify(`Real run finished: ${files.length} output file(s).`, 'info')
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Pipeline run failed.')
+    } finally {
+      setRunning(false)
     }
-    if (files.length === 0) return notify('Check at least one output on a tool node.')
-    setOutputs(files)
-    notify(`Run finished: ${files.length} file(s) in ${runDir}.`, 'info')
   }
 
   const inputNodes = nodes.filter(isInput)
@@ -419,7 +441,7 @@ function Editor({ workflowId, defaultName }: { workflowId: string; defaultName?:
             onToolCreated={(tool) => setTools((current) => [...current.filter((item) => item.toolID !== tool.toolID), tool])}
             onToolUpdated={(updatedTool) => setTools((current) => current.map((tool) => tool.toolID === updatedTool.toolID ? updatedTool : tool))}
           />
-          <RunPanel runDir={runDir} onRunDir={setRunDir} onRun={run} />
+            <RunPanel runDir={runDir} onRunDir={setRunDir} onRun={run} running={running} />
         </aside>
         <dialog
           ref={leaveDialog}
